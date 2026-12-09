@@ -1,0 +1,381 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#073b78">
+    <meta name="driver-user-id" content="{{ driver_portal_user_id }}">
+    <link rel="manifest" href="{% static 'manifest/driver.webmanifest' %}">
+    <link rel="icon" href="{% static 'icons/driver-app.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}?v=dashboard-2026">
+    <script src="{% static 'js/driver-pwa.js' %}" defer></script>
+    <script src="{% static 'js/driver-gps.js' %}" defer></script>
+    <title>Ứng dụng lái xe | {{ system_configuration.system_name }}</title>
+</head>
+<body>
+    <header class="driver-header">
+        <a class="driver-brand" href="{% url 'driver_portal' %}">
+            <img src="{% static 'icons/driver-app.svg' %}" alt="" width="42" height="42">
+            <span><strong>Ứng dụng lái xe</strong><small>{{ driver.unit.name }}</small></span>
+        </a>
+        <div class="driver-header-actions">
+            <a class="driver-notifications" href="#assigned-orders" aria-label="{% if driver_notification_count %}{{ driver_notification_count }} nhiệm vụ cần xem xét{% else %}Không có nhiệm vụ cần xem xét{% endif %}" title="Thông báo nhiệm vụ">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                {% if driver_notification_count %}<span class="driver-notification-badge">{{ driver_notification_count }}</span>{% endif %}
+            </a>
+            <span class="driver-account-avatar" aria-hidden="true">{{ driver.full_name|first|upper }}</span>
+            <div class="driver-account">
+                <span>{{ driver.full_name }}</span>
+                <form method="post" action="{% url 'driver_logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" aria-label="Đăng xuất">Thoát</button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <main class="driver-shell" data-driver-user="{{ driver_portal_user_id }}">
+        {% if messages %}
+            <div class="driver-messages">
+                {% for message in messages %}
+                    <div class="driver-message {{ message.tags }}" data-driver-message data-message-level="{{ message.tags }}" role="status">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        <div class="driver-network-status" data-driver-network-status role="status"></div>
+
+        <section class="driver-welcome" aria-labelledby="driver-welcome-title">
+            <div class="driver-welcome-copy">
+                <span class="driver-eyebrow">CỔNG THÔNG TIN TÀI XẾ</span>
+                <h1 id="driver-welcome-title">Xin chào, {{ driver.full_name }}</h1>
+                <p>Cập nhật chuyến xe và gửi đề xuất trực tiếp đến bộ phận quản lý.</p>
+            </div>
+            <svg class="driver-welcome-art" viewBox="0 0 430 140" aria-hidden="true">
+                <path d="M8 123h414M42 110l87-38 66 16 93-57 105 27" fill="none" stroke="#7dc4ff" stroke-opacity=".22" stroke-width="2"/>
+                <path d="M119 60c-8-12-19-3-13 6l13 17 13-17c6-9-5-18-13-6Z" fill="#8bd0ff" opacity=".8"/>
+                <circle cx="119" cy="64" r="3" fill="#0756a5"/>
+                <path d="m306 83 11-27c2-5 7-8 13-8h41c8 0 14 4 18 10l13 22h7c5 0 9 4 9 9v9h-12a12 12 0 0 1-24 0h-54a12 12 0 0 1-24 0h-10V89c0-4 4-6 12-6Z" fill="#d9efff"/>
+                <path d="m325 57-8 22h68l-12-18c-2-3-5-4-9-4Z" fill="#77baff"/>
+                <circle cx="330" cy="99" r="7" fill="#164b83" stroke="#d9efff" stroke-width="4"/>
+                <circle cx="390" cy="99" r="7" fill="#164b83" stroke="#d9efff" stroke-width="4"/>
+                <path d="M362 42c0-8 7-14 15-14m-12 18c0-5 4-9 9-9" fill="none" stroke="#c0e5ff" stroke-linecap="round" stroke-width="3"/>
+            </svg>
+            <a class="driver-button driver-refresh-button" href="{% url 'driver_portal' %}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m-4-2a7 7 0 0 1 12-4l3 3M4 14l3 3a7 7 0 0 0 12-4"/></svg>
+                Làm mới dữ liệu
+            </a>
+        </section>
+
+        <section class="driver-stats" aria-label="Tổng quan hoạt động">
+            <article class="driver-stat-card">
+                <span class="driver-stat-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5m8 3h-5m-3 8v-5m-8-3h5"/></svg></span>
+                <span class="driver-stat-copy"><span>Nhiệm vụ được giao</span><strong>{{ assigned_order_count }}</strong><small>{{ pending_approval_order_count }} chờ quản lý duyệt · {{ waiting_order_count }} chờ xác nhận · {{ accepted_order_count }} đã nhận</small></span>
+            </article>
+            <article class="driver-stat-card">
+                <span class="driver-stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <span class="driver-stat-copy"><span>Đang thực hiện</span><strong>{{ active_trip_count }}</strong><small>Có thể cập nhật thông tin</small></span>
+            </article>
+            <article class="driver-stat-card">
+                <span class="driver-stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10-5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21c0-4 2-6 5-6s5 2 5 6m1-5c1-.7 2-1 4-1 3 0 5 2 5 6"/></svg></span>
+                <span class="driver-stat-copy"><span>Đã hoàn thành</span><strong>{{ completed_trip_count }}</strong><small>Lịch sử chuyến xe</small></span>
+            </article>
+            <article class="driver-stat-card">
+                <span class="driver-stat-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg></span>
+                <span class="driver-stat-copy"><span>Đề xuất đã gửi</span><strong>{{ suggestion_count }}</strong><small>Gửi đến quản trị viên</small></span>
+            </article>
+        </section>
+
+        <section class="driver-quick-actions" aria-label="Thao tác nhanh">
+            <div class="driver-quick-heading">
+                <div class="driver-quick-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/></svg><h2>Thao tác nhanh</h2></div>
+                <p>Chọn thao tác để cập nhật dữ liệu hoặc gửi đề xuất.</p>
+            </div>
+            <div class="driver-action-grid">
+                <a class="driver-action-card" href="#assigned-orders">
+                    <span class="driver-action-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 16-8-6 17-3-7-7-2Z"/><path d="m11 14 5-6"/></svg></span>
+                    <span class="driver-action-copy"><strong>Xem chuyến được giao</strong><small>Kiểm tra lịch và bắt đầu chuyến</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
+                </a>
+                <button class="driver-action-card" type="button" data-driver-action="finish" {% if not finish_trip_count %}disabled title="Chưa có chuyến đang thực hiện"{% endif %}>
+                    <span class="driver-action-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.3-5.7L20 8"/><path d="M20 3v5h-5m-3 0v4l3 2"/></svg></span>
+                    <span class="driver-action-copy"><strong>Gửi cập nhật hoàn thành</strong><small>{% if finish_trip_count %}Ghi số km và tình trạng xe{% else %}Cần có chuyến đang thực hiện{% endif %}</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
+                </button>
+                <button class="driver-action-card" type="button" data-driver-action="fuel" {% if not active_trip_count %}disabled title="Chưa có chuyến đang thực hiện"{% endif %}>
+                    <span class="driver-action-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17M4 21h14M8 6h6v5H8zM17 8h2l2 3v6a2 2 0 0 1-4 0v-4"/></svg></span>
+                    <span class="driver-action-copy"><strong>Cập nhật nhiên liệu</strong><small>{% if active_trip_count %}Ghi số lít, đơn giá và công-tơ-mét{% else %}Cần có chuyến đang thực hiện{% endif %}</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
+                </button>
+                <button class="driver-action-card" type="button" data-driver-action="issue" {% if not active_trip_count %}disabled title="Chưa có chuyến đang thực hiện"{% endif %}>
+                    <span class="driver-action-icon red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span>
+                    <span class="driver-action-copy"><strong>Báo sự cố</strong><small>{% if active_trip_count %}Gửi yêu cầu đến bộ phận kỹ thuật{% else %}Cần có chuyến đang thực hiện{% endif %}</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
+                </button>
+                <a class="driver-action-card" href="#driver-suggestion">
+                    <span class="driver-action-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z"/><path d="m13.5 6.5 4 4M4 21h16"/></svg></span>
+                    <span class="driver-action-copy"><strong>Gửi đề xuất</strong><small>Gửi kiến nghị đến quản trị viên</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="driver-drafts" data-driver-drafts hidden>
+            <div class="driver-section-heading">
+                <div><h2>Nháp lưu trên thiết bị</h2><p>Khi có mạng, khôi phục nháp, kiểm tra lại rồi gửi.</p></div>
+            </div>
+            <ul data-driver-draft-list></ul>
+        </section>
+
+        <div class="driver-dashboard-grid driver-dashboard-grid-top">
+            <section class="driver-panel" id="assigned-orders">
+                <div class="driver-panel-heading">
+                    <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg><div><h2>Chuyến được phân công</h2><p>Chỉ hiển thị chuyến và phương tiện được giao cho bạn.</p></div></div>
+                </div>
+                <div class="driver-assignment-list">
+                    {% for row in assigned_order_rows %}
+                        {% with order=row.order driver_assignment=row.driver_assignment %}
+                        <article class="driver-assignment-card">
+                            <div class="driver-card-heading">
+                                <div><span class="driver-eyebrow">MÃ ĐIỀU ĐỘNG</span><h2>{{ order.code }}</h2></div>
+                                <span class="driver-status {% if row.approval_pending %}waiting{% else %}{{ driver_assignment.status|lower }}{% endif %}">{% if row.approval_pending %}Chờ quản lý duyệt{% else %}{{ driver_assignment.get_status_display }}{% endif %}</span>
+                            </div>
+                            <dl class="driver-facts">
+                                <div><dt>Phương tiện</dt><dd>{% if order.vehicle %}{{ order.vehicle.plate_number }} · {{ order.vehicle.vehicle_type }}{% else %}Chưa phân công{% endif %}</dd></div>
+                                <div><dt>Thời gian</dt><dd>{{ order.starts_at|date:"d/m/Y H:i" }} – {{ order.ends_at|date:"d/m/Y H:i" }}</dd></div>
+                                <div class="driver-assignment-purpose"><dt>Nhiệm vụ</dt><dd>{{ order.purpose }}</dd></div>
+                            </dl>
+                            <details class="driver-assignment-details">
+                                <summary class="driver-button secondary">Xem chi tiết chuyến</summary>
+                                <div class="driver-assignment-details-content">
+                                    <dl>
+                                        <dt>Đơn vị quản lý</dt><dd>{{ order.unit.name }}</dd>
+                                        <dt>Người đề nghị</dt><dd>{{ order.requester.profile.full_name|default:order.requester.get_full_name|default:order.requester.username }}</dd>
+                                        <dt>Trạng thái đề nghị</dt><dd>{{ order.get_status_display }}</dd>
+                                        {% if order.vehicle %}
+                                            <dt>Phương tiện</dt><dd>{{ order.vehicle.plate_number }} · {{ order.vehicle.brand }} {{ order.vehicle.vehicle_type }}</dd>
+                                            <dt>Số km hiện tại</dt><dd>{{ order.vehicle.current_km }} km</dd>
+                                        {% endif %}
+                                        <dt>Nội dung chi tiết</dt><dd>{{ order.reason|default:"Không có nội dung bổ sung."|linebreaksbr }}</dd>
+                                    </dl>
+                                </div>
+                            </details>
+                            {% if row.approval_pending %}
+                                <p class="driver-note">Nhiệm vụ đang chờ quản lý duyệt. Bạn có thể xác nhận nhận nhiệm vụ sau khi đề nghị được duyệt.</p>
+                            {% elif driver_assignment.status == "WAITING" %}
+                                <div class="driver-card-actions">
+                                    <form method="post" action="{% url 'driver_portal' %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="accept_assignment">
+                                        <input type="hidden" name="order_id" value="{{ order.pk }}">
+                                        <button class="driver-button primary" type="submit">Xác nhận nhận nhiệm vụ</button>
+                                    </form>
+                                    <form class="driver-decline-form" method="post" action="{% url 'driver_portal' %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="decline_assignment">
+                                        <input type="hidden" name="order_id" value="{{ order.pk }}">
+                                        <label for="decline-reason-{{ order.pk }}">Lý do từ chối</label>
+                                        <textarea class="driver-control" id="decline-reason-{{ order.pk }}" name="decline_reason" rows="2" maxlength="500" required></textarea>
+                                        <button class="driver-button warning" type="submit">Từ chối nhiệm vụ</button>
+                                    </form>
+                                </div>
+                            {% elif driver_assignment.status == "ACCEPTED" and order.vehicle and order.starts_at <= now %}
+                                <form class="driver-form driver-start-form" method="post" action="{% url 'dispatch_detail' order.pk %}" data-offline-form data-driver-form-id="start-{{ order.pk }}" data-draft-title="Bắt đầu chuyến {{ order.code }}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="start">
+                                    <input type="hidden" name="from_driver_app" value="1">
+                                    <label for="km-start-{{ order.pk }}">Số km hiện tại khi nhận xe</label>
+                                    <input class="driver-control" id="km-start-{{ order.pk }}" name="km_before" type="number" min="{{ order.vehicle.current_km }}" value="{{ order.vehicle.current_km }}" inputmode="numeric" required>
+                                    <small>Số km phải bằng hoặc lớn hơn {{ order.vehicle.current_km }} km đang lưu trong hồ sơ.</small>
+                                    <button class="driver-button primary" type="submit">Bắt đầu chuyến</button>
+                                </form>
+                            {% elif driver_assignment.status == "ACCEPTED" %}
+                                <p class="driver-note">Bạn đã nhận nhiệm vụ. Chuyến có thể bắt đầu từ {{ order.starts_at|date:"d/m/Y H:i" }}.</p>
+                            {% elif driver_assignment.status == "DECLINED" %}
+                                <p class="driver-note">Bạn đã từ chối nhiệm vụ này. Lý do: {{ driver_assignment.response_note }}. Điều phối viên sẽ cập nhật phân công.</p>
+                            {% else %}
+                                <p class="driver-note">Nhiệm vụ đã hoàn thành.</p>
+                            {% endif %}
+                            {% if row.can_report %}
+                                {% if row.has_pending_report %}
+                                    <p class="driver-note">Báo cáo lý do đã gửi và đang chờ quản lý xem xét. Phân công hiện tại vẫn được giữ nguyên.</p>
+                                {% else %}
+                                    <section class="driver-assignment-report">
+                                        <h3>Phản hồi cho quản trị viên</h3>
+                                        <p class="driver-note">Nếu bạn đang bận, lịch bị trùng hoặc cần báo lý do khác, hãy gửi phản hồi để admin xem xét.</p>
+                                        <form class="driver-form" method="post" action="{% url 'driver_portal' %}" data-requires-network>
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="report_assignment">
+                                            <input type="hidden" name="order_id" value="{{ order.pk }}">
+                                            {{ row.report_form.as_p }}
+                                            <button class="driver-button warning" type="submit">Gửi phản hồi cho admin</button>
+                                        </form>
+                                    </section>
+                                {% endif %}
+                            {% endif %}
+                        </article>
+                        {% endwith %}
+                    {% empty %}
+                        <div class="driver-empty driver-assignment-empty">
+                            <span class="driver-empty-car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 1.5-5h13L20 15v4h-2v-2H6v2H4v-4Zm3-5 1-4h8l1 4m-9 6h.01M17 16h.01"/></svg></span>
+                            <strong>Chưa có chuyến được phân công</strong>
+                            <p>Các nhiệm vụ được phân công cho bạn sẽ xuất hiện tại đây. Nhiệm vụ chỉ chờ bạn xác nhận sau khi quản lý duyệt.</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="driver-panel driver-gps-panel" data-driver-gps data-update-url="{% url 'driver_gps_update' %}" aria-labelledby="driver-gps-title">
+                <div class="driver-panel-heading">
+                    <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><div><h2 id="driver-gps-title">Chia sẻ vị trí GPS</h2><p>Chỉ chia sẻ khi bạn chủ động bật và đang có chuyến thực hiện. Có thể dừng bất cứ lúc nào.</p></div></div>
+                </div>
+                <div class="driver-gps-controls">
+                    {% if gps_trips %}
+                        <label for="driver-gps-trip">Chuyến đang theo dõi</label>
+                        <select class="driver-control" id="driver-gps-trip" data-driver-gps-trip>
+                            {% for trip in gps_trips %}<option value="{{ trip.pk }}">{{ trip.code }} · {{ trip.vehicle.plate_number }}</option>{% endfor %}
+                        </select>
+                    {% endif %}
+                    <button class="driver-button primary" type="button" data-driver-gps-start {% if not gps_trips %}disabled{% endif %}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 16-8-6 17-3-7-7-2Z"/></svg>Bắt đầu chia sẻ vị trí
+                    </button>
+                    <button class="driver-button warning" type="button" data-driver-gps-stop hidden>Dừng chia sẻ GPS</button>
+                </div>
+                <p class="driver-gps-status" data-driver-gps-status role="status" aria-live="polite">
+                    {% if gps_trips %}
+                        Vị trí chỉ được gửi đến hệ thống quản trị khi nút chia sẻ đang bật; hệ thống lưu vị trí mới nhất, không lưu lịch sử hành trình.
+                    {% else %}
+                        Chưa có chuyến đang thực hiện được phân công; GPS hiện chưa hoạt động.
+                    {% endif %}
+                </p>
+                <svg class="driver-gps-art" viewBox="0 0 240 130" aria-hidden="true">
+                    <path d="M0 117h240M27 117V87h18v30m8 0V70h24v47m8 0V92h19v25m11 0V61h28v56m9 0V82h21v35m8 0V72h23v45" fill="#a9d2fb" opacity=".3"/>
+                    <path d="m145 81 8-20c2-4 5-6 10-6h27c6 0 10 3 13 8l9 18h6c4 0 6 3 6 7v8h-9a9 9 0 0 1-18 0h-38a9 9 0 0 1-18 0h-7v-9c0-3 3-6 11-6Z" fill="#2784df"/>
+                    <circle cx="159" cy="97" r="6" fill="#123d70" stroke="#dceeff" stroke-width="3"/><circle cx="204" cy="97" r="6" fill="#123d70" stroke="#dceeff" stroke-width="3"/>
+                    <path d="M172 52c0-7 6-12 13-12m-10 18c0-4 3-7 7-7" fill="none" stroke="#51a9ff" stroke-linecap="round" stroke-width="3"/>
+                    <path d="M112 48c-7-11-17-2-11 6l11 15 11-15c6-8-4-17-11-6Z" fill="#0878ef"/><circle cx="112" cy="52" r="3" fill="#dceeff"/>
+                </svg>
+            </section>
+        </div>
+
+        <div class="driver-dashboard-grid driver-dashboard-grid-bottom">
+            <section class="driver-panel" aria-labelledby="recent-trips-title">
+                <div class="driver-panel-heading">
+                    <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2 id="recent-trips-title">Chuyến gần đây</h2></div></div>
+                </div>
+                <div class="driver-recent-list">
+                    {% for trip in completed_trips %}
+                        <article class="driver-recent-row">
+                            <strong>{{ trip.code }} · {{ trip.vehicle.plate_number }}</strong>
+                            <span>{{ trip.starts_at|date:"d/m/Y H:i" }} · {{ trip.distance_km }} km</span>
+                            <span class="driver-recent-arrow" aria-hidden="true">›</span>
+                        </article>
+                    {% empty %}
+                        <div class="driver-empty driver-recent-empty"><strong>Chưa có chuyến hoàn thành</strong><p>Lịch sử chuyến xe đã hoàn thành sẽ hiển thị tại đây.</p></div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="driver-panel driver-suggestion-section" id="driver-suggestion">
+                <div class="driver-panel-heading">
+                    <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H8l-5 4V5Z"/><path d="M7 9h10M7 13h7"/></svg><div><h2>Đề xuất và kiến nghị</h2></div></div>
+                </div>
+                <div class="driver-suggestion-grid">
+                    <article class="driver-suggestion-form-card">
+                        <h3>Gửi đề xuất mới</h3>
+                        <form class="driver-form" method="post" data-offline-form data-driver-form-id="suggestion-new" data-draft-title="Đề xuất gửi quản trị viên">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="submit_suggestion">
+                            {{ suggestion_form.as_p }}
+                            <button class="driver-button primary" type="submit">Gửi đề xuất mới</button>
+                        </form>
+                    </article>
+                    <article class="driver-suggestion-history">
+                        <h3>Đề xuất đã gửi</h3>
+                        {% for suggestion in suggestions %}
+                            <div class="driver-suggestion-item">
+                                <div class="driver-card-heading">
+                                    <strong>{{ suggestion.title }}</strong>
+                                    <span class="driver-status {{ suggestion.status|lower }}">{{ suggestion.get_status_display }}</span>
+                                </div>
+                                <small>{{ suggestion.get_category_display }} · {{ suggestion.created_at|date:"d/m/Y H:i" }}</small>
+                                {% if suggestion.dispatch_order %}<small>Nhiệm vụ: {{ suggestion.dispatch_order.code }}</small>{% endif %}
+                                <p>{{ suggestion.description }}</p>
+                                {% if suggestion.admin_response %}<div class="driver-admin-response"><strong>Phản hồi quản trị:</strong> {{ suggestion.admin_response }}</div>{% endif %}
+                            </div>
+                        {% empty %}
+                            <p class="driver-note">Bạn chưa gửi đề xuất nào.</p>
+                        {% endfor %}
+                    </article>
+                </div>
+            </section>
+        </div>
+
+        <section class="driver-section driver-active-trips" id="active-trips">
+            <div class="driver-section-heading">
+                <div><h2>Chuyến đang thực hiện</h2><p>Cập nhật số km, nhiên liệu hoặc báo sự cố trực tiếp trong hệ thống.</p></div>
+            </div>
+            <div class="driver-card-list">
+                {% for card in trip_cards %}
+                    <article class="driver-card">
+                        <div class="driver-card-heading">
+                            <div><span class="driver-eyebrow">MÃ CHUYẾN</span><h2>{{ card.trip.code }}</h2></div>
+                            <span class="driver-status active">{{ card.trip.get_status_display }}</span>
+                        </div>
+                        <dl class="driver-facts">
+                            <div><dt>Phương tiện</dt><dd>{{ card.trip.vehicle.plate_number }} · {{ card.trip.vehicle.vehicle_type }}</dd></div>
+                            <div><dt>Nhiệm vụ</dt><dd>{{ card.trip.purpose }}</dd></div>
+                            <div><dt>Km khi nhận xe</dt><dd>{{ card.trip.km_before|default:"Chưa ghi nhận" }} km</dd></div>
+                        </dl>
+                        <div class="driver-card-actions" aria-label="Thao tác chuyến">
+                            {% if card.trip.dispatch_order_id %}<button class="driver-button primary" type="button" data-driver-action="finish">Cập nhật chuyến</button>{% endif %}
+                            <button class="driver-button secondary" type="button" data-driver-action="fuel">Nhiên liệu</button>
+                            <button class="driver-button secondary" type="button" data-driver-action="issue">Báo sự cố</button>
+                        </div>
+                        {% if card.trip.dispatch_order_id %}
+                            <details class="driver-details" data-driver-panel="finish">
+                                <summary>Gửi cập nhật hoàn thành chuyến</summary>
+                                <form class="driver-form" method="post" action="{% url 'dispatch_detail' card.trip.dispatch_order_id %}" data-offline-form data-driver-form-id="finish-{{ card.trip.pk }}" data-draft-title="Kết thúc chuyến {{ card.trip.code }}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="finish">
+                                    <input type="hidden" name="from_driver_app" value="1">
+                                    <label for="km-end-{{ card.trip.pk }}">Số km khi kết thúc</label>
+                                    <input class="driver-control" id="km-end-{{ card.trip.pk }}" name="km_after" type="number" min="{{ card.minimum_km }}" value="{{ card.minimum_km }}" inputmode="numeric" required>
+                                    <label for="condition-{{ card.trip.pk }}">Tình trạng khi bàn giao</label>
+                                    <textarea class="driver-control" id="condition-{{ card.trip.pk }}" name="return_condition" rows="3" required></textarea>
+                                    <label for="return-status-{{ card.trip.pk }}">Trạng thái phương tiện sau chuyến</label>
+                                    <select class="driver-control" id="return-status-{{ card.trip.pk }}" name="return_status" required>
+                                        {% for value, label in return_status_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                                    </select>
+                                    <p class="driver-note">Thông tin sẽ được ghi vào mục Quản lý sử dụng và tự động hoàn tất điều động.</p>
+                                    <button class="driver-button primary" type="submit">Gửi cập nhật hoàn thành</button>
+                                </form>
+                            </details>
+                        {% endif %}
+                        <details class="driver-details" data-driver-panel="fuel">
+                            <summary>Ghi nhận tiếp nhiên liệu</summary>
+                            <form class="driver-form" method="post" data-offline-form data-driver-form-id="fuel-{{ card.trip.pk }}" data-draft-title="Tiếp nhiên liệu cho {{ card.trip.code }}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="report_fuel">
+                                <input type="hidden" name="trip_id" value="{{ card.trip.pk }}">
+                                {{ card.fuel_form.as_p }}
+                                <button class="driver-button primary" type="submit">Lưu lần tiếp nhiên liệu</button>
+                            </form>
+                        </details>
+                        <details class="driver-details" data-driver-panel="issue">
+                            <summary>Báo sự cố / đề xuất sửa chữa</summary>
+                            <form class="driver-form" method="post" enctype="multipart/form-data" data-requires-network>
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="report_issue">
+                                <input type="hidden" name="trip_id" value="{{ card.trip.pk }}">
+                                {{ card.issue_form.as_p }}
+                                <p class="driver-note">Ảnh được gửi bảo mật đến mục Sửa chữa trong Quản lý kỹ thuật. Tệp ảnh tối đa 5 MB.</p>
+                                <button class="driver-button warning" type="submit">Gửi báo cáo sự cố</button>
+                            </form>
+                        </details>
+                    </article>
+                {% empty %}
+                    <div class="driver-empty"><strong>Không có chuyến đang thực hiện</strong><p>Khi bắt đầu một chuyến đã duyệt, các thao tác cập nhật sẽ xuất hiện tại đây.</p></div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <footer class="driver-footer">Ứng dụng dành cho lái xe · Dữ liệu đồng bộ với hệ thống quản lý phương tiện</footer>
+    </main>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý kỹ thuật</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/maintenance.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link active" href="{% url 'maintenance_list' %}"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+    <section class="maintenance-page">
+        <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Quản lý kỹ thuật</div>
+        <div class="maintenance-heading">
+            <div class="maintenance-title"><span class="title-icon">⌕</span><div><h1>Quản lý kỹ thuật</h1><p>Theo dõi bảo dưỡng, sửa chữa, đăng kiểm và tình trạng kỹ thuật</p></div></div>
+            <div class="heading-actions">
+                {% if can_manage %}
+                    <a class="btn primary" href="{% url 'maintenance_plan_create' %}">＋ Tạo lịch bảo dưỡng</a>
+                    <a class="btn" href="{% url 'maintenance_export' %}?tab={{ tab }}{% if query_string %}&{{ query_string }}{% endif %}">⇩ Xuất báo cáo</a>
+                    <a class="btn" href="/accounts/users/settings/">⚙ Cài đặt cảnh báo</a>
+                {% else %}
+                    <a class="btn primary" href="{% url 'repair_request_create' %}">＋ Báo hỏng / yêu cầu sửa chữa</a>
+                {% endif %}
+            </div>
+        </div>
+        {% if messages %}<div class="maintenance-messages">{% for message in messages %}<div class="maintenance-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        <div class="maintenance-kpis">
+            <article><span class="kpi-icon blue">▰</span><div><small>Tổng phương tiện</small><strong>{{ total_vehicles }}</strong></div></article>
+            <article><span class="kpi-icon green">✓</span><div><small>Đủ điều kiện kỹ thuật</small><strong>{{ ready_vehicles }}</strong></div></article>
+            <article><span class="kpi-icon orange">⌕</span><div><small>Đang bảo dưỡng / sửa chữa</small><strong>{{ maintenance_count }}</strong></div></article>
+            <article><span class="kpi-icon red">!</span><div><small>Phương tiện quá hạn kỹ thuật</small><strong>{{ overdue_count }}</strong></div></article>
+        </div>
+        <nav class="maintenance-tabs">
+            {% for key,title in tab_names.items %}<a class="{% if tab == key %}active{% endif %}" href="?tab={{ key }}">{{ title }}</a>{% endfor %}
+        </nav>
+        <form class="maintenance-filters" method="get">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            {% if tab != 'vehicles' and tab != 'parts' %}<label>Từ ngày<input type="date" name="start" value="{{ filters.start }}"></label>
+            <label>Đến ngày<input type="date" name="end" value="{{ filters.end }}"></label>{% endif %}
+            {% if status_choices %}<label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
+            <label>Đơn vị quản lý<select name="unit"><option value="">Tất cả đơn vị</option>{% for unit in units %}<option value="{{ unit.id }}" {% if filters.unit == unit.id|stringformat:"s" %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select></label>
+            <label class="search-filter"><input type="text" name="q" value="{{ filters.q }}" placeholder="Tìm biển số, mã xe, nội dung"></label>
+            <button class="btn primary" type="submit">⌕ Tìm kiếm</button>
+            <a class="btn reset" href="?tab={{ tab }}">↻ Đặt lại</a>
+        </form>
+        <div class="maintenance-layout {% if selected %}has-detail{% endif %}">
+            <div class="technical-table-card">
+                {% if tab == 'vehicles' %}
+                    <div class="list-toolbar"><strong>Tình trạng phương tiện</strong><a href="{% url 'maintenance_export' %}?tab=vehicles{% if query_string %}&{{ query_string }}{% endif %}">Xuất danh sách</a></div>
+                    <table><thead><tr><th>STT</th><th>Phương tiện</th><th>Đơn vị</th><th>Km hiện tại</th><th>Đăng kiểm gần nhất</th><th>Kế hoạch kỹ thuật</th><th>Tình trạng</th><th>Thao tác</th></tr></thead><tbody>
+                    {% for row in vehicle_rows %}<tr>
+                        <td>{{ forloop.counter0|add:items.start_index }}</td>
+                        <td><strong>{{ row.vehicle.plate_number }}</strong><small>{{ row.vehicle.code }} · {{ row.vehicle.vehicle_type }}</small></td>
+                        <td>{{ row.vehicle.unit.name }}</td><td>{{ row.vehicle.current_km|floatformat:"g" }}</td>
+                        <td>{% if row.inspection %}Hạn {{ row.inspection.expiry_date|date:"d/m/Y" }}<small>{{ row.inspection.result }}</small>{% else %}Chưa ghi nhận{% endif %}</td>
+                        <td>{% if row.plan %}{{ row.plan.planned_at|date:"d/m/Y" }}<small>{{ row.plan.get_status_display }}</small>{% elif row.record %}Bảo dưỡng {{ row.record.performed_at|date:"d/m/Y" }}{% else %}Chưa có kế hoạch{% endif %}</td>
+                        <td><span class="technical-status {% if row.vehicle.status == 'READY' or row.vehicle.status == 'ASSIGNED' %}status-done{% elif row.vehicle.status == 'MAINTENANCE' or row.has_open_repair %}status-pending{% elif row.vehicle.status == 'RETIRED' %}status-overdue{% else %}status-progress{% endif %}"><i></i>{{ row.vehicle.get_status_display }}</span>{% if row.assessment and not row.assessment.is_ready %}<small>Chưa đạt đánh giá gần nhất</small>{% endif %}</td>
+                        <td class="actions"><a href="?tab=vehicles&selected={{ row.vehicle.pk }}">◉ Chi tiết</a><a href="{% url 'repair_request_create' %}?vehicle={{ row.vehicle.pk }}">Báo hỏng</a></td>
+                    </tr>{% empty %}<tr><td colspan="8" class="empty-row">Không có phương tiện phù hợp.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'plans' %}
+                    <div class="list-toolbar"><strong>Lịch bảo dưỡng</strong>{% if can_manage %}<a href="{% url 'maintenance_record_create' %}">Ghi nhận bảo dưỡng đã thực hiện</a>{% endif %}</div>
+                    <table><thead><tr><th>STT</th><th>Biển số / phương tiện</th><th>Đơn vị</th><th>Lịch / số km</th><th>Nội dung</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+                    {% for plan in items %}<tr>
+                        <td>{{ forloop.counter0|add:items.start_index }}</td><td><strong>{{ plan.vehicle.plate_number }}</strong><small>{{ plan.vehicle.code }} · {{ plan.vehicle.vehicle_type }}</small></td><td>{{ plan.vehicle.unit.name }}</td>
+                        <td>{{ plan.planned_at|date:"d/m/Y" }}{% if plan.planned_km %}<small>{{ plan.planned_km }} km</small>{% endif %}</td><td>{{ plan.content|truncatechars:70 }}</td>
+                        <td><span class="technical-status {% if plan.status == 'COMPLETED' %}status-done{% elif plan.status == 'IN_PROGRESS' %}status-progress{% elif plan.status == 'OVERDUE' %}status-overdue{% else %}status-pending{% endif %}"><i></i>{{ plan.get_status_display }}</span></td>
+                        <td class="actions"><a href="?tab=plans&selected={{ plan.vehicle_id }}" title="Xem phương tiện">◉</a>
+                            {% if can_manage and plan.status == 'PENDING' or can_manage and plan.status == 'OVERDUE' %}<a href="{% url 'maintenance_plan_edit' plan.pk %}" title="Chỉnh sửa">✎</a><form method="post" action="{% url 'maintenance_plan_action' plan.pk %}">{% csrf_token %}<button name="action" value="start">Bắt đầu</button><button name="action" value="cancel">Hủy</button></form>{% endif %}
+                            {% if can_manage and plan.status == 'IN_PROGRESS' or can_manage and plan.status == 'OVERDUE' %}<a href="{% url 'maintenance_plan_complete' plan.pk %}" title="Hoàn thành">Ghi nhận kết quả</a>{% endif %}
+                        </td></tr>
+                    {% empty %}<tr><td colspan="7" class="empty-row">Chưa có lịch bảo dưỡng phù hợp.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'repairs' %}
+                    <div class="list-toolbar"><strong>Yêu cầu sửa chữa</strong><a href="{% url 'repair_request_create' %}">＋ Báo hỏng / yêu cầu sửa chữa</a></div>
+                    <table><thead><tr><th>STT</th><th>Phương tiện</th><th>Thời gian báo</th><th>Mô tả hư hỏng</th><th>Người báo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+                    {% for repair in items %}<tr><td>{{ forloop.counter0|add:items.start_index }}</td><td><strong>{{ repair.vehicle.plate_number }}</strong><small>{{ repair.vehicle.unit.name }}</small></td><td>{{ repair.reported_at|date:"d/m/Y H:i" }}</td><td>{{ repair.description|truncatechars:90 }}{% if repair.evidence %}<small><a href="{% url 'repair_request_evidence_download' repair.pk %}">Tải ảnh sự cố</a></small>{% endif %}</td><td>{{ repair.requested_by.get_full_name|default:repair.requested_by.username|default:"—" }}</td><td><span class="technical-status {% if repair.status == 'COMPLETED' %}status-done{% elif repair.status == 'IN_PROGRESS' or repair.status == 'STARTED' %}status-progress{% elif repair.status == 'CANCELLED' %}status-overdue{% else %}status-pending{% endif %}"><i></i>{{ repair.get_status_display }}</span></td><td class="actions">
+                        {% if repair.status == 'PENDING' %}<form method="post" action="{% url 'repair_request_action' repair.pk %}">{% csrf_token %}{% if can_manage %}<button name="action" value="start">Bắt đầu sửa</button>{% endif %}{% if can_manage or repair.requested_by_id == request.user.id %}<button name="action" value="cancel">Hủy</button>{% endif %}</form>{% endif %}
+                        {% if can_manage and repair.status == 'IN_PROGRESS' %}<a href="{% url 'repair_request_complete' repair.pk %}">Hoàn tất</a>{% endif %}
+                    </td></tr>{% empty %}<tr><td colspan="7" class="empty-row">Chưa có yêu cầu sửa chữa.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'inspections' %}
+                    <div class="list-toolbar"><strong>Hồ sơ đăng kiểm</strong>{% if can_manage %}<a href="{% url 'inspection_create' %}">＋ Ghi nhận đăng kiểm</a>{% endif %}</div>
+                    <table><thead><tr><th>STT</th><th>Phương tiện</th><th>Đơn vị</th><th>Ngày đăng kiểm</th><th>Hạn đăng kiểm</th><th>Kết quả</th><th>Số chứng từ</th></tr></thead><tbody>
+                    {% for inspection in items %}<tr><td>{{ forloop.counter0|add:items.start_index }}</td><td><strong>{{ inspection.vehicle.plate_number }}</strong></td><td>{{ inspection.vehicle.unit.name }}</td><td>{{ inspection.inspected_at|date:"d/m/Y" }}</td><td>{{ inspection.expiry_date|date:"d/m/Y" }}</td><td>{{ inspection.result }}</td><td>{{ inspection.document_number|default:"—" }}</td></tr>{% empty %}<tr><td colspan="7" class="empty-row">Chưa có hồ sơ đăng kiểm.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'alerts' %}
+                    <div class="list-toolbar"><strong>Cảnh báo kỹ thuật</strong>{% if can_manage %}<a href="{% url 'technical_alert_create' %}">＋ Tạo cảnh báo</a>{% endif %}</div>
+                    <table><thead><tr><th>Phương tiện</th><th>Loại cảnh báo</th><th>Tiêu đề</th><th>Mức độ</th><th>Hạn</th><th>Trạng thái</th><th>Xử lý</th></tr></thead><tbody>
+                    {% for alert in items %}<tr><td><strong>{{ alert.vehicle.plate_number }}</strong><small>{{ alert.vehicle.unit.name }}</small></td><td>{{ alert.alert_type }}</td><td>{{ alert.title }}</td><td>{{ alert.get_severity_display|default:alert.severity }}</td><td>{{ alert.due_at|date:"d/m/Y"|default:"—" }}</td><td>{% if alert.is_resolved %}Đã xử lý{% else %}Chưa xử lý{% endif %}</td><td>{% if can_manage and not alert.is_resolved %}<details><summary>Ghi nhận xử lý</summary><form method="post" action="{% url 'technical_alert_resolve' alert.pk %}">{% csrf_token %}<textarea name="resolution_note" required rows="2" placeholder="Nội dung xử lý"></textarea><button class="btn primary" type="submit">Lưu</button></form></details>{% elif alert.resolved_at %}<small>{{ alert.resolved_at|date:"d/m/Y H:i" }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="empty-row">Không có cảnh báo phù hợp.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'history' %}
+                    <div class="list-toolbar"><strong>Lịch sử bảo dưỡng / sửa chữa</strong>{% if can_manage %}<a href="{% url 'maintenance_record_create' %}">＋ Ghi nhận bảo dưỡng</a>{% endif %}</div>
+                    <table><thead><tr><th>Phương tiện</th><th>Ngày thực hiện</th><th>Số km</th><th>Nội dung</th><th>Đơn vị thực hiện</th><th>Chi phí</th><th>Người ghi</th></tr></thead><tbody>
+                    {% for record in items %}<tr><td><strong>{{ record.vehicle.plate_number }}</strong><small>{{ record.vehicle.unit.name }}</small></td><td>{{ record.performed_at|date:"d/m/Y" }}</td><td>{{ record.km_at_service|floatformat:"g" }}</td><td>{{ record.content|truncatechars:90 }}</td><td>{{ record.service_unit|default:"—" }}</td><td>{{ record.cost|floatformat:0 }} đ</td><td>{{ record.performed_by.get_full_name|default:record.performed_by.username|default:"—" }}</td></tr>{% empty %}<tr><td colspan="7" class="empty-row">Chưa có lịch sử bảo dưỡng.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'assessments' %}
+                    <div class="list-toolbar"><strong>Đánh giá kỹ thuật</strong>{% if can_manage %}<a href="{% url 'assessment_create' %}">＋ Đánh giá phương tiện</a>{% endif %}</div>
+                    <table><thead><tr><th>Phương tiện</th><th>Ngày đánh giá</th><th>Tình trạng</th><th>Kết luận</th><th>Ghi chú</th><th>Người đánh giá</th></tr></thead><tbody>
+                    {% for assessment in items %}<tr><td><strong>{{ assessment.vehicle.plate_number }}</strong><small>{{ assessment.vehicle.unit.name }}</small></td><td>{{ assessment.assessed_at|date:"d/m/Y" }}</td><td>{{ assessment.condition }}</td><td>{% if assessment.is_ready %}<span class="technical-status status-done">Đủ điều kiện</span>{% else %}<span class="technical-status status-overdue">Chưa đủ điều kiện</span>{% endif %}</td><td>{{ assessment.note|default:"—" }}</td><td>{% firstof assessment.assessed_by.get_full_name assessment.assessed_by.username "—" %}</td></tr>{% empty %}<tr><td colspan="6" class="empty-row">Chưa có đánh giá kỹ thuật.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% elif tab == 'costs' %}
+                    <div class="list-toolbar"><strong>Chi phí kỹ thuật ghi sổ riêng</strong>{% if can_manage %}<a href="{% url 'maintenance_cost_create' %}">＋ Ghi nhận chi phí</a>{% endif %}</div>
+                    <table><thead><tr><th>Phương tiện</th><th>Ngày phát sinh</th><th>Danh mục</th><th>Số tiền</th><th>Tham chiếu</th><th>Đơn vị</th></tr></thead><tbody>
+                    {% for cost in items %}<tr><td><strong>{{ cost.vehicle.plate_number }}</strong></td><td>{{ cost.occurred_at|date:"d/m/Y" }}</td><td>{{ cost.category }}</td><td>{{ cost.amount|floatformat:0 }} đ</td><td>{{ cost.reference|default:"—" }}</td><td>{{ cost.vehicle.unit.name }}</td></tr>{% empty %}<tr><td colspan="6" class="empty-row">Chưa có khoản chi phí kỹ thuật.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% else %}
+                    <div class="list-toolbar"><strong>Danh mục phụ tùng (chưa quản lý tồn kho)</strong>{% if can_manage %}<a href="{% url 'spare_part_create' %}">＋ Thêm phụ tùng</a>{% endif %}</div>
+                    <table><thead><tr><th>Mã phụ tùng</th><th>Tên phụ tùng</th><th>Đơn vị tính</th><th>Đơn giá</th><th></th></tr></thead><tbody>
+                    {% for part in items %}<tr><td><strong>{{ part.code }}</strong></td><td>{{ part.name }}</td><td>{{ part.unit }}</td><td>{{ part.unit_price|floatformat:0 }} đ</td><td>{% if can_manage %}<a href="{% url 'spare_part_edit' part.pk %}">Chỉnh sửa</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="empty-row">Chưa có phụ tùng trong danh mục.</td></tr>{% endfor %}
+                    </tbody></table>
+                {% endif %}
+                <div class="table-footer"><span>Hiển thị {{ items.start_index }}–{{ items.end_index }} / {{ items.paginator.count }} kết quả</span><div class="pagination">{% if page_obj.has_previous %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">‹</a>{% endif %}{% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ number }}">{{ number }}</a>{% endif %}{% endfor %}{% if page_obj.has_next %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">›</a>{% endif %}</div></div>
+            </div>
+            {% if selected %}
+            <aside class="maintenance-detail">
+                <div class="detail-header"><h2><span>▰</span> Chi tiết kế hoạch bảo dưỡng</h2></div>
+                <div class="detail-body">
+                    <div class="maintenance-photo">▰</div>
+                    <h3>{{ selected.plate_number }} <span>{{ selected.get_status_display }}</span></h3>
+                    <div class="detail-facts">
+                        <div><span>▰</span><p>Loại xe<strong>{{ selected.vehicle_type }}</strong></p></div>
+                        <div><span>⌂</span><p>Đơn vị quản lý<strong>{{ selected.unit.name }}</strong></p></div>
+                        <div><span>◷</span><p>Số km hiện tại<strong>{{ selected.current_km|floatformat:"g" }} km</strong></p></div>
+                        <div><span>▣</span><p>Hạn đăng kiểm gần nhất<strong>{% with selected_inspections|first as inspection %}{{ inspection.expiry_date|date:"d/m/Y"|default:"Chưa ghi nhận" }}{% endwith %}</strong></p></div>
+                        <div><span>▧</span><p>Lần bảo dưỡng gần nhất<strong>{% with selected_records|first as record %}{{ record.performed_at|date:"d/m/Y"|default:"Chưa ghi nhận" }}{% endwith %}</strong></p></div>
+                    </div>
+                    <div class="detail-related"><strong>Lịch bảo dưỡng sắp tới / gần nhất</strong>{% for plan in selected_plans %}<p>{{ plan.planned_at|date:"d/m/Y" }} · {{ plan.content|truncatechars:45 }} — {{ plan.get_status_display }}</p>{% empty %}<p>Chưa có lịch bảo dưỡng.</p>{% endfor %}</div>
+                    <div class="detail-related"><strong>Đánh giá kỹ thuật gần nhất</strong>{% with selected_assessments|first as assessment %}{% if assessment %}<p>{{ assessment.assessed_at|date:"d/m/Y" }} · {{ assessment.condition }} · {% if assessment.is_ready %}Đủ điều kiện{% else %}Chưa đủ điều kiện{% endif %}</p>{% else %}<p>Chưa ghi nhận đánh giá.</p>{% endif %}{% endwith %}</div>
+                </div>
+            </aside>
+            {% endif %}
+        </div>
+        <div class="system-notice"><span>ⓘ</span><p>Cảnh báo sắp hạn: {{ maintenance_warning_count }} lịch bảo dưỡng trong {{ maintenance_alert_days }} ngày, {{ inspection_warning_count }} xe đăng kiểm trong {{ inspection_alert_days }} ngày.</p><b>✓ Phân quyền theo đơn vị</b></div>
+    </section>
+</main>
+</body>
+</html>

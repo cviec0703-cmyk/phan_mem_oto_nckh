@@ -1,0 +1,29 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#083d79">
+    <title>Đăng nhập lái xe | Hệ thống quản lý phương tiện</title>
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}">
+</head>
+<body class="driver-login-page">
+    <main class="driver-login-card">
+        <img src="{% static 'icons/driver-app.svg' %}" alt="" width="56" height="56">
+        <h1>Ứng dụng lái xe</h1>
+        <p>Đăng nhập bằng tài khoản được cấp để xem chuyến được phân công và cập nhật thông tin phương tiện.</p>
+        {% if form.errors %}<div class="driver-message error" role="alert">Tên đăng nhập hoặc mật khẩu không chính xác.</div>{% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <label for="id_username">Tên đăng nhập</label>
+            <input id="id_username" name="username" type="text" autocomplete="username" required autofocus>
+            <label for="id_password">Mật khẩu</label>
+            <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+            <button class="driver-button primary" type="submit">Đăng nhập</button>
+        </form>
+        <a class="driver-back-link" href="{{ ADMIN_PORTAL_URL }}">Quay về trang quản lý</a>
+    </main>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cài đặt hệ thống</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/accounts.css' %}">
+    <link rel="stylesheet" href="{% static 'css/system-settings.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link active" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">A</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Quản trị hệ thống</small></div></div></header>
+    <section class="account-page settings-page">
+        <div class="breadcrumb"><span>⌂</span> Hệ thống <b>›</b> Cài đặt hệ thống</div>
+        <div class="account-heading">
+            <div class="account-title"><span class="title-icon">⚙</span><div><h1>Cài đặt hệ thống</h1><p>Quản lý thông tin chung và ngưỡng cảnh báo của phần mềm</p></div></div>
+        </div>
+        {% if messages %}{% for message in messages %}<div class="settings-message {{ message.tags }}">✓ {{ message }}</div>{% endfor %}{% endif %}
+        <div class="settings-layout">
+            <aside class="settings-nav">
+                <a class="selected" href="#general"><span>▤</span> Cấu hình chung</a>
+                <a href="#alerts"><span>♧</span> Cảnh báo nghiệp vụ</a>
+                <a href="#about"><span>ⓘ</span> Thông tin cập nhật</a>
+            </aside>
+            <form class="settings-form" method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+                <section id="general" class="settings-section">
+                    <div class="section-heading"><span class="section-icon blue">▤</span><div><h2>Cấu hình chung</h2><p>Thông tin nhận diện của hệ thống và đơn vị</p></div></div>
+                    <div class="settings-fields">
+                        <label for="{{ form.system_name.id_for_label }}">{{ form.system_name.label }}</label>
+                        {{ form.system_name }}
+                        {% if form.system_name.errors %}<div class="field-error">{{ form.system_name.errors }}</div>{% endif %}
+                        <label for="{{ form.organization_name.id_for_label }}">{{ form.organization_name.label }}</label>
+                        {{ form.organization_name }}
+                        {% if form.organization_name.errors %}<div class="field-error">{{ form.organization_name.errors }}</div>{% endif %}
+                        <label for="{{ form.support_email.id_for_label }}">{{ form.support_email.label }}</label>
+                        {{ form.support_email }}
+                        {% if form.support_email.errors %}<div class="field-error">{{ form.support_email.errors }}</div>{% endif %}
+                    </div>
+                </section>
+                <section id="alerts" class="settings-section">
+                    <div class="section-heading"><span class="section-icon orange">♧</span><div><h2>Cảnh báo nghiệp vụ</h2><p>Thiết lập thời điểm nhắc việc; không tự xác định xe đủ điều kiện kỹ thuật</p></div></div>
+                    <div class="settings-fields">
+                        <label for="{{ form.maintenance_alert_days.id_for_label }}">{{ form.maintenance_alert_days.label }}</label>
+                        <div class="number-field">{{ form.maintenance_alert_days }}<span>ngày</span></div>
+                        {% if form.maintenance_alert_days.errors %}<div class="field-error">{{ form.maintenance_alert_days.errors }}</div>{% endif %}
+                        <label for="{{ form.inspection_alert_days.id_for_label }}">{{ form.inspection_alert_days.label }}</label>
+                        <div class="number-field">{{ form.inspection_alert_days }}<span>ngày</span></div>
+                        {% if form.inspection_alert_days.errors %}<div class="field-error">{{ form.inspection_alert_days.errors }}</div>{% endif %}
+                        <label for="{{ form.fuel_deviation_percent.id_for_label }}">{{ form.fuel_deviation_percent.label }}</label>
+                        <div class="number-field">{{ form.fuel_deviation_percent }}<span>% so với định mức</span></div>
+                        {% if form.fuel_deviation_percent.errors %}<div class="field-error">{{ form.fuel_deviation_percent.errors }}</div>{% endif %}
+                    </div>
+                    <div class="settings-hint">Ví dụ: ngưỡng 10% sẽ đánh dấu để đối chiếu khi nhiên liệu thực tế cao hơn định mức trên 10%.</div>
+                </section>
+                <section id="about" class="settings-section update-info">
+                    <div class="section-heading"><span class="section-icon gray">ⓘ</span><div><h2>Thông tin cập nhật</h2><p>Ghi nhận lần lưu cấu hình gần nhất</p></div></div>
+                    <div class="update-meta"><span>Cập nhật lần cuối</span><strong>{% if configuration.updated_at %}{{ configuration.updated_at|date:"d/m/Y H:i" }}{% else %}Chưa có thay đổi{% endif %}</strong><span>Người cập nhật</span><strong>{% if configuration.updated_by %}{{ configuration.updated_by.get_full_name|default:configuration.updated_by.username }}{% else %}Chưa ghi nhận{% endif %}</strong>{% if configuration.support_email %}<span>Email hỗ trợ</span><strong><a href="mailto:{{ configuration.support_email }}">{{ configuration.support_email }}</a></strong>{% endif %}</div>
+                </section>
+                <div class="settings-actions"><a class="btn" href="/accounts/users/settings/">Hủy thay đổi</a><button type="submit" class="btn primary">Lưu cài đặt</button></div>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

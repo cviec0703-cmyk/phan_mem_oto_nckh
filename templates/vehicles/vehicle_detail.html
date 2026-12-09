@@ -1,0 +1,120 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hồ sơ {{ vehicle.plate_number }} | Quản lý phương tiện</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/vehicles.css' %}">
+</head>
+<body>
+<main class="vehicle-form-page">
+    <div class="breadcrumb"><a href="{% url 'vehicle_list' %}">Quản lý hồ sơ phương tiện</a><b>›</b>{{ vehicle.plate_number }}</div>
+    <section class="vehicle-detail-card">
+        <div class="vehicle-form-heading">
+            <div><h1>{{ vehicle.plate_number }} <span class="status status-{{ vehicle.status|lower }}"><i></i>{{ vehicle.get_status_display }}</span></h1><p>{{ vehicle.code }} · {% if vehicle.brand and vehicle.brand not in vehicle.vehicle_type %}{{ vehicle.brand }} {% endif %}{{ vehicle.vehicle_type }}</p></div>
+            <div class="heading-actions"><a class="btn" href="{% url 'vehicle_list' %}">← Danh sách</a><a class="btn primary" href="{% url 'vehicle_edit' vehicle.id %}">Chỉnh sửa hồ sơ</a></div>
+        </div>
+        {% if messages %}<div class="vehicle-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        <nav class="vehicle-detail-tabs">
+            <a class="{% if active_tab == 'info' %}active{% endif %}" href="?tab=info">Thông tin chung</a>
+            <a class="{% if active_tab == 'inspections' %}active{% endif %}" href="?tab=inspections">Đăng kiểm</a>
+            <a class="{% if active_tab == 'documents' %}active{% endif %}" href="?tab=documents">Tài liệu ({{ documents|length }})</a>
+            <a class="{% if active_tab == 'history' %}active{% endif %}" href="?tab=history">Lịch sử</a>
+        </nav>
+
+        {% if active_tab == 'info' %}
+        <div class="vehicle-detail-grid">
+            <div class="vehicle-detail-section"><h2>Nhận dạng phương tiện</h2><dl>
+                <dt>Mã phương tiện</dt><dd>{{ vehicle.code }}</dd>
+                <dt>Biển số</dt><dd>{{ vehicle.plate_number }}</dd>
+                <dt>Loại xe</dt><dd>{{ vehicle.vehicle_type }}</dd>
+                <dt>Nhãn hiệu</dt><dd>{{ vehicle.brand|default:"—" }}</dd>
+                <dt>Năm sản xuất</dt><dd>{{ vehicle.manufacture_year|default:"—" }}</dd>
+                <dt>Số khung</dt><dd>{{ vehicle.chassis_number|default:"—" }}</dd>
+                <dt>Số máy</dt><dd>{{ vehicle.engine_number|default:"—" }}</dd>
+            </dl></div>
+            <div class="vehicle-detail-section"><h2>Quản lý và tình trạng</h2><dl>
+                <dt>Đơn vị quản lý</dt><dd>{{ vehicle.unit.name }}</dd>
+                <dt>Ngày tiếp nhận</dt><dd>{{ vehicle.accepted_at|date:"d/m/Y"|default:"—" }}</dd>
+                <dt>Nguồn gốc</dt><dd>{{ vehicle.origin|default:"—" }}</dd>
+                <dt>Số km hiện tại</dt><dd>{{ vehicle.current_km|floatformat:"g" }} km</dd>
+                <dt>Trạng thái</dt><dd>{{ vehicle.get_status_display }}</dd>
+                <dt>Tình trạng kỹ thuật</dt><dd>{% with assessment=vehicle.technical_assessments.first %}{% if assessment %}{{ assessment.condition }}{% if not assessment.is_ready %} · Chưa đủ điều kiện{% endif %}{% else %}Chưa có đánh giá{% endif %}{% endwith %}</dd>
+                <dt>Ghi chú</dt><dd>{{ vehicle.note|default:"—"|linebreaksbr }}</dd>
+            </dl></div>
+            <div class="vehicle-detail-section"><h2>Bảo hiểm</h2><dl>
+                <dt>Số hợp đồng</dt><dd>{{ vehicle.insurance_policy_number|default:"—" }}</dd>
+                <dt>Hạn bảo hiểm</dt><dd>{{ vehicle.insurance_expiry|date:"d/m/Y"|default:"Chưa ghi nhận" }}</dd>
+            </dl></div>
+            <div class="vehicle-detail-section"><h2>Đăng kiểm gần nhất</h2><dl>
+                <dt>Ngày kiểm định</dt><dd>{{ latest_inspection.inspected_at|date:"d/m/Y"|default:"Chưa ghi nhận" }}</dd>
+                <dt>Hạn kiểm định</dt><dd>{{ latest_inspection.expiry_date|date:"d/m/Y"|default:"Chưa ghi nhận" }}</dd>
+                <dt>Kết quả</dt><dd>{{ latest_inspection.result|default:"—" }}</dd>
+                <dt>Số chứng nhận</dt><dd>{{ latest_inspection.document_number|default:"—" }}</dd>
+            </dl></div>
+        </div>
+
+        {% elif active_tab == 'inspections' %}
+        <div class="vehicle-workspace">
+            <section class="vehicle-detail-section">
+                <h2>Lịch sử đăng kiểm</h2>
+                <div class="vehicle-record-list">
+                    {% for inspection in inspections %}
+                    <article><div><strong>{{ inspection.result }}</strong><small>Ngày kiểm định {{ inspection.inspected_at|date:"d/m/Y" }} · Số {{ inspection.document_number|default:"—" }}</small></div><span>Hạn {{ inspection.expiry_date|date:"d/m/Y" }}</span></article>
+                    {% empty %}<p class="empty-row">Chưa có hồ sơ đăng kiểm.</p>{% endfor %}
+                </div>
+            </section>
+            <section class="vehicle-detail-section"><h2>Ghi nhận đăng kiểm</h2>
+                <form method="post" class="vehicle-inline-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="add_inspection"><input type="hidden" name="tab" value="inspections">
+                    {% if inspection_form.non_field_errors %}<div class="form-errors">{{ inspection_form.non_field_errors }}</div>{% endif %}
+                    {% for field in inspection_form %}<label class="vehicle-field"><span>{{ field.label }}</span>{{ field }}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</label>{% endfor %}
+                    <button class="btn primary" type="submit">Lưu đăng kiểm</button>
+                </form>
+            </section>
+        </div>
+
+        {% elif active_tab == 'documents' %}
+        <div class="vehicle-workspace">
+            <section class="vehicle-detail-section"><h2>Tài liệu đính kèm</h2>
+                <div class="vehicle-record-list">
+                    {% for document in documents %}
+                    <article><div><strong>{{ document.title }}</strong><small>{{ document.get_document_type_display }} · Tải lên {{ document.uploaded_at|date:"d/m/Y H:i" }}{% if document.expiry_date %} · Hạn {{ document.expiry_date|date:"d/m/Y" }}{% endif %}</small></div>
+                        <div class="document-actions"><a class="btn" href="{% url 'vehicle_document_download' vehicle.id document.id %}">Tải xuống</a>
+                            <form method="post" onsubmit="return confirm('Xóa tài liệu này khỏi hồ sơ?');">{% csrf_token %}<input type="hidden" name="action" value="delete_document"><input type="hidden" name="document_id" value="{{ document.id }}"><input type="hidden" name="tab" value="documents"><button class="btn danger" type="submit">Xóa</button></form>
+                        </div>
+                    </article>
+                    {% empty %}<p class="empty-row">Chưa có tài liệu đính kèm.</p>{% endfor %}
+                </div>
+            </section>
+            <section class="vehicle-detail-section"><h2>Thêm tài liệu</h2>
+                <form method="post" enctype="multipart/form-data" class="vehicle-inline-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="upload_document"><input type="hidden" name="tab" value="documents">
+                    {% if document_form.non_field_errors %}<div class="form-errors">{{ document_form.non_field_errors }}</div>{% endif %}
+                    {% for field in document_form %}<label class="vehicle-field"><span>{{ field.label }}</span>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}</label>{% endfor %}
+                    <p class="upload-hint">Tệp PDF, ảnh, Word hoặc Excel, tối đa 10 MB.</p>
+                    <button class="btn primary" type="submit">Tải tài liệu lên</button>
+                </form>
+            </section>
+        </div>
+
+        {% else %}
+        <section class="vehicle-detail-section">
+            <h2>Nhật ký thay đổi hồ sơ</h2>
+            <div class="vehicle-record-list vehicle-history-list">
+                {% for item in history %}
+                <article><div><strong>{{ item.get_action_display }}</strong><small>{{ item.created_at|date:"d/m/Y H:i" }} · {% if item.actor %}{{ item.actor.get_full_name|default:item.actor.username }}{% else %}Hệ thống{% endif %}</small>
+                    {% if item.changes %}<ul>{% for field, values in item.changes.items %}<li>{{ field }}: {{ values.old|default:"—" }} → {{ values.new|default:"—" }}</li>{% endfor %}</ul>{% endif %}
+                </div></article>
+                {% empty %}<p class="empty-row">Chưa có lịch sử thay đổi.</p>{% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </section>
+</main>
+{% include "vehicles/_vehicle_chat_widget.html" %}
+</body>
+</html>

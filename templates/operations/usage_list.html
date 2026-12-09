@@ -1,0 +1,102 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý sử dụng phương tiện</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/operations.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link active" href="{% url 'usage_list' %}"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+    <section class="usage-page">
+        <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Quản lý sử dụng</div>
+        <div class="usage-heading">
+            <div class="usage-title"><span class="title-icon">▰</span><div><h1>Quản lý sử dụng</h1><p>Theo dõi quá trình khai thác, sử dụng phương tiện ô tô</p></div></div>
+            <a class="btn primary usage-export" href="{% url 'usage_export' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">⇩ Xuất báo cáo</a>
+        </div>
+        {% if messages %}<div class="usage-messages">{% for message in messages %}<div class="usage-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        <div class="usage-kpis">
+            <article><span class="kpi-icon blue">▰</span><div><small>Tổng lượt sử dụng</small><strong>{{ total_trips }}</strong></div></article>
+            <article><span class="kpi-icon green">✓</span><div><small>Hoàn thành chuyến</small><strong>{{ completed_count }}</strong></div></article>
+            <article><span class="kpi-icon orange">◷</span><div><small>Đang thực hiện</small><strong>{{ in_progress_count }}</strong></div></article>
+            <article><span class="kpi-icon red">!</span><div><small>Quá hạn</small><strong>{{ overdue_count }}</strong></div></article>
+        </div>
+        <form class="usage-filters" method="get">
+            <label>Từ ngày<input type="date" name="start" value="{{ filters.start }}"></label>
+            <label>Đến ngày<input type="date" name="end" value="{{ filters.end }}"></label>
+            <label>Đơn vị<select name="unit"><option value="">Tất cả đơn vị</option>{% for unit in units %}<option value="{{ unit.id }}" {% if filters.unit == unit.id|stringformat:"s" %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select></label>
+            <label>Trạng thái<select name="status"><option value="">Tất cả trạng thái</option>{% for value,label in statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label class="search-filter"><input type="text" name="q" value="{{ filters.q }}" placeholder="Mã chuyến, biển số, lái xe"></label>
+            <button class="btn primary" type="submit">⌕ Tìm kiếm</button>
+            <a class="btn reset" href="{% url 'usage_list' %}">↻ Đặt lại</a>
+        </form>
+        <div class="usage-grid">
+            <article class="trip-card usage-trip-list">
+                <div class="card-heading"><h3>Danh sách chuyến đi</h3><span>{{ trips.paginator.count }} chuyến</span></div>
+                <div class="table-scroll"><table class="trip-table">
+                    <thead><tr><th>STT</th><th>Mã chuyến</th><th>Phương tiện</th><th>Lái xe</th><th>Thời gian</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                    {% for trip in trips %}
+                        <tr>
+                            <td>{{ forloop.counter0|add:trips.start_index }}</td><td><strong>{{ trip.code }}</strong></td>
+                            <td>{{ trip.vehicle.plate_number }}</td><td>{{ trip.driver.full_name|default:"Chưa phân công" }}</td>
+                            <td>{{ trip.starts_at|date:"d/m/Y" }}<br><small>{{ trip.starts_at|date:"H:i" }} – {{ trip.ends_at|date:"H:i" }}</small></td>
+                            <td><span class="usage-status status-{{ trip.status|lower }}"><i></i>{{ trip.get_status_display }}</span></td>
+                            <td><a class="view-action" href="{% url 'usage_detail' trip.pk %}" aria-label="Xem chuyến {{ trip.code }}">◉</a></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="7" class="empty-row">Không tìm thấy chuyến đi phù hợp.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table></div>
+                <div class="table-footer"><span>Hiển thị {{ trips.start_index }}–{{ trips.end_index }} / {{ trips.paginator.count }} kết quả</span><div class="pagination">{% if page_obj.has_previous %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">‹</a>{% endif %}{% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ number }}">{{ number }}</a>{% endif %}{% endfor %}{% if page_obj.has_next %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">›</a>{% endif %}</div></div>
+            </article>
+            <article class="usage-chart">
+                <div class="card-heading"><h3>Thống kê lượt sử dụng theo đơn vị</h3></div>
+                <div class="bar-chart">
+                    {% for unit in unit_usage %}
+                        <div class="bar-column"><strong>{{ unit.trip_count }}</strong><div class="bar" style="height:{{ unit.bar_height }}px"></div><span>{{ unit.name|truncatechars:16 }}</span></div>
+                    {% empty %}<p class="empty-row">Chưa có dữ liệu thống kê.</p>{% endfor %}
+                </div>
+            </article>
+            <article class="usage-status-card">
+                <div class="card-heading"><h3>Tình trạng sử dụng phương tiện</h3></div>
+                <div class="usage-status-counts"><div><strong>{{ completed_count }}</strong><span>Hoàn thành</span></div><div><strong>{{ in_progress_count }}</strong><span>Đang thực hiện</span></div><div><strong>{{ overdue_count }}</strong><span>Quá hạn</span></div></div>
+                <div class="status-legend"><div><i class="done"></i><span>Hoàn thành</span><strong>{{ completed_count }}</strong></div><div><i class="progress"></i><span>Đang thực hiện</span><strong>{{ in_progress_count }}</strong></div><div><i class="overdue"></i><span>Quá hạn</span><strong>{{ overdue_count }}</strong></div></div>
+            </article>
+            <article class="usage-alerts">
+                <div class="card-heading"><h3>Cảnh báo chưa xử lý</h3></div>
+                {% for alert in active_alerts %}
+                    <div class="alert-row {% if alert.severity == 'HIGH' or alert.severity == 'CRITICAL' %}red{% elif alert.severity == 'WARNING' %}orange{% else %}blue{% endif %}">
+                        <span>!</span><div><strong>{{ alert.title }}</strong><small>{{ alert.created_at|date:"d/m/Y H:i" }}{% if alert.vehicle %} · {{ alert.vehicle.plate_number }}{% elif alert.trip %} · {{ alert.trip.vehicle.plate_number }}{% endif %}</small></div>
+                        {% if alert.trip_id %}<a href="{% url 'usage_detail' alert.trip_id %}?tab=alerts" aria-label="Mở cảnh báo">›</a>{% endif %}
+                    </div>
+                {% empty %}<p class="no-alerts">Không có cảnh báo chưa xử lý.</p>{% endfor %}
+            </article>
+        </div>
+    </section>
+</main>
+</body>
+</html>

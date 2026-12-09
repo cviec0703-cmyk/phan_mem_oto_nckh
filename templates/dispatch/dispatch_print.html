@@ -1,0 +1,33 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Phiếu điều động {{ order.code }}</title>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body class="dispatch-print-page">
+{% include 'includes/sidebar.html' with active_menu='dispatch' %}
+    <div class="print-actions"><a href="{% url 'dispatch_detail' order.id %}">← Quay lại</a><button type="button" onclick="window.print()">In phiếu</button></div>
+    <main class="dispatch-print-sheet">
+        <header><div><strong>{{ system_configuration.organization_name|upper }}</strong><br><span>ĐƠN VỊ QUẢN LÝ PHƯƠNG TIỆN</span></div><div><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong><br><span>Độc lập - Tự do - Hạnh phúc</span></div></header>
+        <p class="print-date">Ngày {{ today|date:"d" }} tháng {{ today|date:"m" }} năm {{ today|date:"Y" }}</p>
+        <h1>PHIẾU ĐIỀU ĐỘNG PHƯƠNG TIỆN</h1><h2>Số: {{ order.code }}</h2>
+        <p>Căn cứ đề nghị của {{ order.unit.name }}, phương tiện được điều động phục vụ công tác với thông tin sau:</p>
+        <table><tbody>
+            <tr><th>Đơn vị đề nghị</th><td>{{ order.unit.name }}</td></tr>
+            <tr><th>Người đề nghị</th><td>{{ order.requester.profile.full_name|default:order.requester.get_full_name|default:order.requester.username }}</td></tr>
+            <tr><th>Mục đích</th><td>{{ order.purpose }}</td></tr>
+            <tr><th>Thời gian</th><td>Từ {{ order.starts_at|date:"d/m/Y H:i" }} đến {{ order.ends_at|date:"d/m/Y H:i" }}</td></tr>
+            <tr><th>Phương tiện</th><td>{{ order.vehicle.plate_number|default:"Chưa phân công" }}{% if order.vehicle %} · {{ order.vehicle.brand }} {{ order.vehicle.vehicle_type }}{% endif %}</td></tr>
+            <tr><th>Lái xe</th><td>{% for driver in drivers %}{{ driver.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}Chưa phân công{% endfor %}</td></tr>
+            <tr><th>Nội dung</th><td>{{ order.reason|default:"—"|linebreaksbr }}</td></tr>
+            <tr><th>Trạng thái</th><td>{{ order.get_status_display }}</td></tr>
+        </tbody></table>
+        <section class="print-approval"><h3>Ý kiến phê duyệt</h3>{% for approval in approvals %}<p>{{ approval.created_at|date:"d/m/Y H:i" }} · {{ approval.get_result_display }} · {{ approval.approver.get_full_name|default:approval.approver.username }}{% if approval.reason %}<br>{{ approval.reason }}{% endif %}</p>{% empty %}<p>Chưa có quyết định phê duyệt.</p>{% endfor %}</section>
+        {% if trip %}<section><h3>Xác nhận sử dụng, bàn giao</h3><p>Mã chuyến: {{ trip.code }} · Km đầu: {{ trip.km_before|default:"—" }} · Km cuối: {{ trip.km_after|default:"—" }}</p><p>Tình trạng bàn giao: {{ trip.return_condition|default:"—" }}</p></section>{% endif %}
+        <div class="print-signatures"><div><strong>Người đề nghị</strong><span>(Ký, ghi rõ họ tên)</span></div><div><strong>Người có thẩm quyền</strong><span>(Ký, ghi rõ họ tên)</span></div><div><strong>Người nhận xe</strong><span>(Ký, ghi rõ họ tên)</span></div></div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% load static %}
+<div class="vehicle-chat-widget" data-endpoint="{% url 'vehicle_chat' %}">
+    <section class="vehicle-chat-panel" id="vehicle-chat-panel" aria-label="Trợ lý hồ sơ phương tiện" hidden>
+        <header class="vehicle-chat-header">
+            <span class="vehicle-chat-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 0-2 2v1.1A7 7 0 0 0 5 12v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5a7 7 0 0 0-5-6.9V4a2 2 0 0 0-2-2Zm-5 10a5 5 0 0 1 10 0v5H7v-5Zm2 1a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm4 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0ZM9 20h6v2H9v-2Z"/></svg>
+            </span>
+            <span class="vehicle-chat-heading"><strong>Trợ lý hồ sơ xe</strong><small>Tra cứu nội bộ · không gửi dữ liệu ra ngoài</small></span>
+            <button class="vehicle-chat-close" type="button" aria-label="Thu nhỏ khung chat">−</button>
+        </header>
+        <div class="vehicle-chat-messages" data-chat-messages role="log" aria-live="polite" aria-relevant="additions">
+            <div class="vehicle-chat-message bot">
+                <p>Xin chào! Tôi có thể giúp tra cứu hồ sơ phương tiện, trạng thái, đăng kiểm và bảo hiểm.</p>
+            </div>
+            <div class="vehicle-chat-prompts" aria-label="Câu hỏi gợi ý">
+                <button type="button" data-chat-prompt="Tổng số phương tiện là bao nhiêu?">Tổng số xe</button>
+                <button type="button" data-chat-prompt="Xe nào đang bảo dưỡng?">Xe đang bảo dưỡng</button>
+                <button type="button" data-chat-prompt="Xe nào cần kiểm tra đăng kiểm?">Cần kiểm tra đăng kiểm</button>
+            </div>
+        </div>
+        <form class="vehicle-chat-composer" data-chat-form>
+            {% csrf_token %}
+            <label class="sr-only" for="vehicle-chat-input">Nhập câu hỏi về hồ sơ phương tiện</label>
+            <input id="vehicle-chat-input" name="message" type="text" maxlength="300" autocomplete="off" placeholder="Nhập câu hỏi về phương tiện..." required>
+            <button type="submit" aria-label="Gửi câu hỏi">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 18-8L3 4v6l12 2-12 2v6Z"/></svg>
+            </button>
+        </form>
+    </section>
+    <button class="vehicle-chat-launcher" type="button" aria-label="Mở trợ lý hồ sơ phương tiện" aria-controls="vehicle-chat-panel" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a2 2 0 0 0-2 2v1.1A7 7 0 0 0 5 12v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5a7 7 0 0 0-5-6.9V4a2 2 0 0 0-2-2Zm-5 10a5 5 0 0 1 10 0v5H7v-5Zm2 1a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm4 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0ZM9 20h6v2H9v-2Z"/></svg>
+        <span>Hỏi trợ lý</span>
+    </button>
+</div>
+<script src="{% static 'js/vehicle-chat.js' %}?v=initial" defer></script>

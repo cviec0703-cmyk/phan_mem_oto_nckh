@@ -1,0 +1,61 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hỗ trợ điều động liên đơn vị</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link active" href="{% url 'dispatch_list' %}"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Người dùng" }}</small></div></div></header>
+    <section class="dispatch-page">
+        <div class="breadcrumb"><a href="{% url 'dispatch_list' %}">Quản lý phân bổ, điều phối</a><b>›</b>Hỗ trợ liên đơn vị</div>
+        <div class="dispatch-heading">
+            <div class="dispatch-title"><span class="title-icon">⇄</span><div><h1>Hỗ trợ điều động liên đơn vị</h1><p>Đề nghị đơn vị lân cận hỗ trợ phương tiện, theo dõi chuyến và quyết toán chi phí thực tế.</p></div></div>
+            <div class="heading-actions"><a class="btn" href="{% url 'dispatch_list' %}">← Điều phối nội bộ</a>{% if can_create %}<a class="btn primary" href="{% url 'inter_unit_support_create' %}">＋ Tạo yêu cầu hỗ trợ</a>{% endif %}</div>
+        </div>
+        {% if messages %}<div class="dispatch-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        <div class="table-layout"><div class="table-card">
+            <div class="table-title"><strong>Yêu cầu hỗ trợ và hoàn trả</strong></div>
+            <table class="support-table">
+                <thead><tr><th>Mã</th><th>Đơn vị yêu cầu</th><th>Đơn vị hỗ trợ</th><th>Nhiệm vụ / địa điểm</th><th>Lịch</th><th>Trạng thái</th><th>Chi phí xác nhận</th><th>Thao tác</th></tr></thead>
+                <tbody>
+                {% for support in support_requests %}
+                    <tr>
+                        <td><strong>{{ support.code }}</strong></td>
+                        <td>{{ support.requesting_unit.name }}</td>
+                        <td>{{ support.supporting_unit.name }}</td>
+                        <td>{{ support.purpose }}<br><small>{{ support.destination }}</small></td>
+                        <td>{{ support.starts_at|date:"d/m/Y H:i" }}<br><small>đến {{ support.ends_at|date:"d/m/Y H:i" }}</small></td>
+                        <td><span class="dispatch-status support-status-{{ support.status|lower }}"><i></i>{{ support.get_status_display }}</span></td>
+                        <td>{% if support.status == "CONFIRMED" or support.status == "PAID" %}{{ support.confirmed_total|floatformat:"g" }} đ{% else %}Chưa chốt{% endif %}</td>
+                        <td><a class="view-action" href="{% url 'inter_unit_support_detail' support.pk %}" title="Xem yêu cầu">◉</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8" class="empty-row">Chưa có yêu cầu hỗ trợ liên đơn vị.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div></div>
+    </section>
+</main>
+</body>
+</html>

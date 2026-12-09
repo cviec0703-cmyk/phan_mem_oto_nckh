@@ -1,0 +1,60 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tạo yêu cầu hỗ trợ liên đơn vị</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link active" href="{% url 'dispatch_list' %}"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="{% url 'inter_unit_support_list' %}"><span class="nav-icon">⇄</span><span>Hỗ trợ liên đơn vị</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Người dùng" }}</small></div></div></header>
+    <section class="dispatch-page">
+        <div class="breadcrumb"><a href="{% url 'inter_unit_support_list' %}">Hỗ trợ liên đơn vị</a><b>›</b>Tạo yêu cầu</div>
+        <div class="dispatch-heading"><div class="dispatch-title"><span class="title-icon">＋</span><div><h1>Đề nghị hỗ trợ điều động</h1><p>Chọn đơn vị hỗ trợ, địa điểm và thời gian cần phương tiện.</p></div></div></div>
+        {% if not available_support_units %}
+        <div class="support-setup-notice">
+            <strong>Chưa có đơn vị hỗ trợ nào để chọn.</strong>
+            <span>Danh mục hiện cần ít nhất hai tỉnh/đơn vị đang hoạt động. Hãy khai báo từng tỉnh, rồi gán tài khoản, phương tiện và tài xế vào đúng đơn vị để điều phối và tính chi phí theo nơi cấp xe.</span>
+            {% if can_manage_units %}
+                <a href="/admin/accounts/unit/">Khai báo tỉnh/đơn vị</a>
+                <a href="/admin/vehicles/vehicle/">Gán phương tiện cho đơn vị</a>
+                <a href="/admin/dispatch/driver/">Gán tài xế và cập nhật GPLX</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        <form class="create-card" method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+            <h2>Thông tin đề nghị hỗ trợ</h2>
+            <div class="form-grid">
+                {% for field in form %}
+                    <label class="{% if field.name == 'reason' %}full{% endif %}">
+                        {{ field.label }}{% if field.field.required %} *{% endif %}
+                        {{ field }}
+                        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="dispatch-form-note">Đơn vị được đề nghị sẽ xem xét, chọn xe và tài xế. Nhiệm vụ chỉ được gửi tới tài xế sau khi đơn vị hỗ trợ tiếp nhận và phân công.</p>
+            <div class="create-actions"><a class="btn" href="{% url 'inter_unit_support_list' %}">Hủy</a><button class="btn primary" type="submit">Gửi yêu cầu hỗ trợ</button></div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

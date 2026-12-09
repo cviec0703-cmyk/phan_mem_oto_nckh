@@ -1,0 +1,69 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ heading }} | Điều phối</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav><a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div><a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a><a class="nav-link active" href="{% url 'dispatch_list' %}"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a><a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a><a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a><a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a><a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a></nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|slice:":1"|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Người dùng" }}</small></div></div></header>
+    <section class="dispatch-page">
+        <div class="breadcrumb"><a href="{% url 'dispatch_list' %}">Quản lý phân bổ, điều phối</a><b>›</b>{{ heading }}</div>
+        <div class="dispatch-heading"><div class="dispatch-title"><span class="title-icon">＋</span><div><h1>{{ heading }}</h1><p>Tạo nhiệm vụ, chọn phương tiện và phân công lái xe; tài xế xác nhận sau khi đề nghị được duyệt.</p></div></div></div>
+        <form class="create-card" method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+            <h2>Thông tin nhiệm vụ</h2>
+            <div class="form-grid">
+                {% for field in form %}
+                    {% if field.name != 'vehicle' and field.name != 'drivers' %}
+                    <label class="{% if field.name == 'reason' or field.name == 'drivers' %}full{% endif %}">
+                        {{ field.label }}{% if field.field.required %} *{% endif %}
+                        {{ field }}
+                        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}
+                    </label>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <h2>Phân công phương tiện và chỉ định tài xế</h2>
+            <p class="dispatch-form-note">Chọn phương tiện và tài xế ngay tại đây. Hệ thống kiểm tra trùng lịch, tình trạng xe và giấy phép; sau khi lưu, đề nghị được gửi duyệt.</p>
+            <div class="form-grid">
+                {% for field in form %}
+                    {% if field.name == 'vehicle' or field.name == 'drivers' %}
+                        {% if field.name == 'drivers' %}
+                    <div class="dispatch-driver-field full">
+                        <span class="dispatch-driver-label">{{ field.label }}{% if field.field.required %} *{% endif %}</span>
+                        <div class="dispatch-driver-checkboxes">{{ field }}</div>
+                        {% if field.help_text %}<small class="dispatch-driver-help">{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}
+                        {% if can_manage_drivers %}<a class="dispatch-driver-manage-link" href="/admin/dispatch/driver/">Cập nhật hồ sơ GPLX của tài xế</a>{% endif %}
+                    </div>
+                        {% else %}
+                    <label>
+                        {{ field.label }}{% if field.field.required %} *{% endif %}
+                        {{ field }}
+                        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}
+                    </label>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="create-actions"><a class="btn" href="{% url 'dispatch_list' %}">Hủy</a><button class="btn primary" type="submit">{% if order and order.status == 'REVISION' %}Lưu và trình lại{% else %}Tạo nhiệm vụ và gửi duyệt{% endif %}</button></div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

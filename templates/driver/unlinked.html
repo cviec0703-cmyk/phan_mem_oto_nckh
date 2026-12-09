@@ -1,0 +1,20 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tài khoản chưa liên kết | Ứng dụng lái xe</title>
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}">
+</head>
+<body class="driver-login-page">
+    <main class="driver-login-card">
+        <h1>Tài khoản chưa được liên kết</h1>
+        <p>Hãy liên hệ quản trị viên để liên kết tài khoản này với hồ sơ lái xe của bạn.</p>
+        <form method="post" action="{% url 'driver_logout' %}">
+            {% csrf_token %}
+            <button class="driver-button primary" type="submit">Đăng xuất</button>
+        </form>
+    </main>
+</body>
+</html>

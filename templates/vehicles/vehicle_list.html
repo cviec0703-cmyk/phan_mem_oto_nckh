@@ -1,0 +1,120 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý hồ sơ phương tiện</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/vehicles.css' %}?v=vehicle-record-v4-delete">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand">
+        <div class="brand-mark"><span>CA</span></div>
+        <div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div>
+    </div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link active" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar">
+        <div class="top-actions"><span class="notification">{{ request.user.profile.notification_count|default:'0' }}</span><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:'Cán bộ quản lý' }}</small></div></div>
+    </header>
+    <section class="vehicle-page">
+        <div class="breadcrumb"><span>⌂</span> Tổng quan <b>›</b> Quản lý hồ sơ phương tiện</div>
+        <div class="vehicle-heading">
+            <div class="vehicle-title"><span class="title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11 6.8 6.8A2 2 0 0 1 8.6 5.5h6.8a2 2 0 0 1 1.8 1.3L19 11l1.2 1.2v5.3h-2v1.7h-2v-1.7H7.8v1.7h-2v-1.7h-2v-5.3L5 11Zm1.1-.4h11.8l-1.3-3.1H7.4l-1.3 3.1ZM7 15.6a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Zm10 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z"/></svg></span><div><h1>Quản lý hồ sơ phương tiện</h1><p>Tra cứu, quản lý thông tin và lịch sử vòng đời phương tiện ô tô</p></div></div>
+            <div class="heading-actions"><a class="btn primary" href="{% url 'vehicle_create' %}">＋ Thêm phương tiện</a><a class="btn" href="{% url 'vehicle_import' %}">▦ Nhập từ Excel</a><a class="btn" href="{% url 'vehicle_export' %}{% if filter_query %}?{{ filter_query }}{% endif %}">⇩ Xuất Excel</a></div>
+        </div>
+        {% if messages %}<div class="vehicle-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        <div class="vehicle-kpis">
+            <article><span class="kpi-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11 6.8 6.8A2 2 0 0 1 8.6 5.5h6.8a2 2 0 0 1 1.8 1.3L19 11l1.2 1.2v5.3h-2v1.7h-2v-1.7H7.8v1.7h-2v-1.7h-2v-5.3L5 11Zm1.1-.4h11.8l-1.3-3.1H7.4l-1.3 3.1ZM7 15.6a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Zm10 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z"/></svg></span><div><small>Tổng số phương tiện</small><strong>{{ total_vehicles }}</strong></div></article>
+            <article><span class="kpi-icon green">✓</span><div><small>Sẵn sàng hoạt động</small><strong>{{ ready_vehicles }}</strong></div></article>
+            <article><span class="kpi-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 4.4-5.2 5.2a5.2 5.2 0 0 1-6.8 6.8l-5.3 5.3-1.4-1.4 5.3-5.3a5.2 5.2 0 0 1 6.8-6.8l5.2-5.2a1 1 0 0 1 1.4 1.4ZM6.2 4.1 8 2.3l13.7 13.7-1.8 1.8L6.2 4.1Z"/></svg></span><div><small>Đang bảo dưỡng</small><strong>{{ maintenance_vehicles }}</strong></div></article>
+            <article><span class="kpi-icon red">!</span><div><small>Cần kiểm tra</small><strong>{{ inspection_count }}</strong></div></article>
+        </div>
+        <form class="filters" method="get">
+            <label>Từ khóa tìm kiếm<input type="text" name="q" value="{{ filters.q }}" placeholder="Biển số, mã xe, loại xe..."></label>
+            <label>Đơn vị quản lý
+                <select name="unit"><option value="">Tất cả đơn vị</option>{% for unit in units %}<option value="{{ unit.id }}" {% if filters.unit == unit.id|stringformat:"s" %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select>
+            </label>
+            <label>Trạng thái
+                <select name="status"><option value="">Tất cả trạng thái</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            </label>
+            <label>Loại phương tiện
+                <select name="type"><option value="">Tất cả loại xe</option>{% for type in vehicle_types %}<option value="{{ type }}" {% if filters.type == type %}selected{% endif %}>{{ type }}</option>{% endfor %}</select>
+            </label>
+            <label>Năm sản xuất
+                <select name="year"><option value="">Chọn năm</option>{% for year in years %}<option value="{{ year }}" {% if filters.year == year|stringformat:"s" %}selected{% endif %}>{{ year }}</option>{% endfor %}</select>
+            </label>
+            <button class="btn primary" type="submit">⌕ Tìm kiếm</button>
+            <a class="btn reset" href="/vehicles/">↻ Đặt lại</a>
+        </form>
+        <div class="table-layout {% if selected_vehicle %}has-detail{% endif %}">
+            <div class="table-card">
+                <table>
+                    <thead><tr><th><input type="checkbox"></th><th>STT</th><th>Biển số</th><th>Loại xe</th><th>Năm SX</th><th>Đơn vị quản lý</th><th>Trạng thái</th><th>Số km hiện tại</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                    {% for vehicle in vehicles %}
+                        <tr>
+                            <td><input type="checkbox"></td><td>{{ forloop.counter0|add:vehicles.start_index }}</td>
+                            <td><strong>{{ vehicle.plate_number }}</strong></td><td>{{ vehicle.vehicle_type }}</td>
+                            <td>{{ vehicle.manufacture_year|default:"—" }}</td><td>{{ vehicle.unit.name }}</td>
+                            <td><span class="status status-{{ vehicle.status|lower }}"><i></i>{{ vehicle.get_status_display }}</span></td>
+                            <td>{{ vehicle.current_km|floatformat:"g" }} km</td>
+                            <td class="actions">
+                                <button class="icon-action view-vehicle" type="button" title="Xem hồ sơ" aria-label="Xem hồ sơ {{ vehicle.plate_number }}" data-detail-url="{% url 'vehicle_list' %}?selected={{ vehicle.id }}&amp;panel=1">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>
+                                </button>
+                                <a class="icon-action" href="{% url 'vehicle_edit' vehicle.id %}" title="Chỉnh sửa" aria-label="Chỉnh sửa {{ vehicle.plate_number }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z"/><path d="m14.8 6 3.2 3.2M3.5 21h17"/></svg>
+                                </a>
+                                {% if user.is_authenticated %}
+                                <form class="vehicle-delete-form" method="post" action="{% url 'vehicle_delete' vehicle.id %}" onsubmit="return confirm('Bạn có chắc muốn xóa hồ sơ phương tiện này? Thao tác này không thể hoàn tác.');">
+                                    {% csrf_token %}
+                                    <button class="icon-action delete-vehicle" type="submit" title="Xóa hồ sơ" aria-label="Xóa hồ sơ {{ vehicle.plate_number }}">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="9" class="empty-row">Không tìm thấy phương tiện phù hợp.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <div class="table-footer"><span>Hiển thị {{ vehicles.start_index }}–{{ vehicles.end_index }} / {{ vehicles.paginator.count }} kết quả</span>
+                    <div class="pagination">
+                        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">‹</a>{% endif %}
+                        {% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="?page={{ number }}{% if filter_query %}&{{ filter_query }}{% endif %}">{{ number }}</a>{% endif %}{% endfor %}
+                        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">›</a>{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="detail-panel-host" id="vehicle-detail-panel" aria-live="polite">
+                {% if selected_vehicle %}{% include "vehicles/_vehicle_detail_panel.html" %}{% endif %}
+            </div>
+        </div>
+    </section>
+</main>
+<script src="{% static 'js/vehicle-list.js' %}?v=inline-detail" defer></script>
+{% include "vehicles/_vehicle_chat_widget.html" %}
+</body>
+</html>

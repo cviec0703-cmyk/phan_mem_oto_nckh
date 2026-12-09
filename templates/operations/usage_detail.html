@@ -1,0 +1,122 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ trip.code }} | Quản lý sử dụng</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/operations.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link active" href="{% url 'usage_list' %}"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+    <section class="usage-page usage-detail-page">
+        <div class="breadcrumb"><a href="{% url 'usage_list' %}">Quản lý sử dụng</a><b>›</b> {{ trip.code }}</div>
+        {% if messages %}<div class="usage-messages">{% for message in messages %}<div class="usage-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        <div class="usage-detail-title">
+            <div><h1>Chi tiết chuyến đi <span>{{ trip.code }}</span></h1><p>{{ trip.purpose }}</p></div>
+            <span class="usage-status status-{{ trip.status|lower }}"><i></i>{{ trip.get_status_display }}</span>
+        </div>
+        <div class="usage-detail-facts">
+            <div><small>Phương tiện</small><strong>{{ trip.vehicle.plate_number }} · {{ trip.vehicle.vehicle_type }}</strong></div>
+            <div><small>Lái xe</small><strong>{{ trip.driver.full_name|default:"Chưa phân công" }}</strong></div>
+            <div><small>Đơn vị</small><strong>{{ trip.unit.name }}</strong></div>
+            <div><small>Thời gian</small><strong>{{ trip.starts_at|date:"d/m/Y H:i" }} – {{ trip.ends_at|date:"d/m/Y H:i" }}</strong></div>
+            <div><small>Số km đầu</small><strong>{{ trip.km_before|default:"Chưa ghi nhận" }}</strong></div>
+            <div><small>Số km cuối / quãng đường</small><strong>{% if trip.km_after != None %}{{ trip.km_after }} km / {{ trip.distance_km }} km{% else %}Chưa hoàn tất{% endif %}</strong></div>
+        </div>
+        <nav class="usage-tabs">
+            <a class="{% if tab == 'journey' %}active{% endif %}" href="?tab=journey">Hành trình</a>
+            <a class="{% if tab == 'details' %}active{% endif %}" href="?tab=details">Thông tin chuyến đi</a>
+            <a class="{% if tab == 'attachments' %}active{% endif %}" href="?tab=attachments">Tài liệu ({{ attachments.count }})</a>
+            <a class="{% if tab == 'logs' %}active{% endif %}" href="?tab=logs">Nhật ký ({{ logs.count }})</a>
+            <a class="{% if tab == 'alerts' %}active{% endif %}" href="?tab=alerts">Cảnh báo ({{ alerts.count }})</a>
+        </nav>
+        {% if tab == 'journey' %}
+            <section class="usage-panel">
+                <h2>Thông tin hành trình</h2>
+                <p><strong>Ghi chú tuyến đường:</strong> {{ trip.route_note|default:"Chưa cập nhật" }}</p>
+                {% if trip.return_condition %}<p><strong>Tình trạng khi trả:</strong> {{ trip.return_condition }}</p>{% endif %}
+                <form method="post" class="usage-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="update_route">
+                    {{ route_form.route_note.label_tag }}{{ route_form.route_note }}{{ route_form.route_note.errors }}
+                    <button class="btn primary" type="submit">Lưu thông tin hành trình</button>
+                </form>
+            </section>
+            <section class="usage-panel">
+                <h2>Lịch sử số km</h2>
+                <div class="table-scroll"><table class="trip-table">
+                    <thead><tr><th>Thời điểm</th><th>Số km</th><th>Loại ghi nhận</th></tr></thead>
+                    <tbody>{% for record in mileage_records %}<tr><td>{{ record.recorded_at|date:"d/m/Y H:i" }}</td><td>{{ record.km_value }}</td><td>{% if record.is_start %}Khi nhận xe{% else %}Khi kết thúc{% endif %}</td></tr>{% empty %}<tr><td colspan="3" class="empty-row">Chưa có dữ liệu số km.</td></tr>{% endfor %}</tbody>
+                </table></div>
+            </section>
+        {% elif tab == 'details' %}
+            <section class="usage-panel">
+                <h2>Thông tin chuyến đi</h2>
+                <dl class="usage-definition-list">
+                    <dt>Mã chuyến</dt><dd>{{ trip.code }}</dd>
+                    <dt>Mục đích</dt><dd>{{ trip.purpose }}</dd>
+                    <dt>Đề nghị điều động</dt><dd>{% if trip.dispatch_order_id %}<a href="{% url 'dispatch_detail' trip.dispatch_order_id %}">{{ trip.dispatch_order.code }}</a>{% else %}Chuyến độc lập{% endif %}</dd>
+                    <dt>Ghi chú hành trình</dt><dd>{{ trip.route_note|default:"—"|linebreaksbr }}</dd>
+                    <dt>Tình trạng xe khi kết thúc</dt><dd>{{ trip.return_condition|default:"Chưa ghi nhận"|linebreaksbr }}</dd>
+                    <dt>Trạng thái xe sau bàn giao</dt><dd>{{ trip.get_return_status_display }}</dd>
+                    <dt>Tạo hồ sơ</dt><dd>{{ trip.created_at|date:"d/m/Y H:i" }}</dd>
+                    <dt>Cập nhật gần nhất</dt><dd>{{ trip.updated_at|date:"d/m/Y H:i" }}</dd>
+                </dl>
+            </section>
+        {% elif tab == 'attachments' %}
+            <section class="usage-panel">
+                <h2>Tài liệu chuyến đi</h2>
+                <div class="table-scroll"><table class="trip-table">
+                    <thead><tr><th>Tên tài liệu</th><th>Người tải lên</th><th>Thời gian</th><th></th></tr></thead>
+                    <tbody>{% for attachment in attachments %}<tr><td>{{ attachment.title }}</td><td>{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username|default:"—" }}</td><td>{{ attachment.created_at|date:"d/m/Y H:i" }}</td><td><a href="{% url 'usage_attachment_download' trip.pk attachment.pk %}">Tải xuống</a></td></tr>{% empty %}<tr><td colspan="4" class="empty-row">Chưa có tài liệu đính kèm.</td></tr>{% endfor %}</tbody>
+                </table></div>
+                <form method="post" enctype="multipart/form-data" class="usage-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="add_attachment">
+                    {{ attachment_form.title.label_tag }}{{ attachment_form.title }}{{ attachment_form.title.errors }}
+                    {{ attachment_form.file.label_tag }}{{ attachment_form.file }}{{ attachment_form.file.errors }}
+                    <small>PDF, ảnh, Word hoặc Excel; dung lượng tối đa 10 MB. Tệp được lưu riêng tư và chỉ người có quyền mới tải được.</small>
+                    <button class="btn primary" type="submit">Tải tài liệu lên</button>
+                </form>
+            </section>
+        {% elif tab == 'logs' %}
+            <section class="usage-panel">
+                <h2>Nhật ký chuyến đi</h2>
+                <form method="post" class="usage-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="add_log">
+                    {{ log_form.detail.label_tag }}{{ log_form.detail }}{{ log_form.detail.errors }}
+                    <button class="btn primary" type="submit">Ghi nhật ký</button>
+                </form>
+                <div class="usage-timeline">{% for log in logs %}<article><strong>{{ log.action }}</strong><p>{{ log.detail|default:"—"|linebreaksbr }}</p><small>{{ log.performed_by.get_full_name|default:log.performed_by.username|default:"Hệ thống" }} · {{ log.recorded_at|date:"d/m/Y H:i" }}</small></article>{% empty %}<p>Chưa có nhật ký.</p>{% endfor %}</div>
+            </section>
+        {% else %}
+            <section class="usage-panel">
+                <h2>Cảnh báo liên quan</h2>
+                {% for alert in alerts %}
+                    <article class="usage-alert-item"><div><strong>{{ alert.title }}</strong><p>{{ alert.severity }} · {{ alert.created_at|date:"d/m/Y H:i" }}{% if alert.is_resolved %} · Đã xử lý bởi {{ alert.resolved_by|default:"người dùng đã xóa" }} lúc {{ alert.resolved_at|date:"d/m/Y H:i" }}{% endif %}</p></div>
+                        {% if not alert.is_resolved and can_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve_alert"><input type="hidden" name="alert_id" value="{{ alert.pk }}"><button class="btn primary" type="submit">Đánh dấu đã xử lý</button></form>{% endif %}
+                    </article>
+                {% empty %}<p>Không có cảnh báo liên quan đến chuyến đi.</p>{% endfor %}
+            </section>
+        {% endif %}
+        <a class="btn reset usage-back" href="{% url 'usage_list' %}">← Trở về danh sách</a>
+    </section>
+</main>
+</body>
+</html>

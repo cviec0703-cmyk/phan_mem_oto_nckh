@@ -1,0 +1,32 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nhập hồ sơ phương tiện</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/vehicles.css' %}">
+</head>
+<body>
+<main class="vehicle-form-page">
+    <div class="breadcrumb"><a href="{% url 'vehicle_list' %}">Quản lý hồ sơ phương tiện</a><b>›</b>Nhập từ Excel</div>
+    <section class="vehicle-form-card">
+        <div class="vehicle-form-heading"><div><h1>Nhập hồ sơ từ Excel</h1><p>Nhập tối đa 5.000 phương tiện mỗi lần; dữ liệu được lưu toàn bộ hoặc không lưu dòng nào nếu có lỗi.</p></div><a class="btn" href="{% url 'vehicle_list' %}">← Danh sách</a></div>
+        <div class="import-instructions">
+            <p><strong>Các cột bắt buộc:</strong> Mã phương tiện, Biển số, Loại xe. Tài khoản quản trị cần cung cấp thêm Mã đơn vị; tài khoản thông thường chỉ nhập được phương tiện thuộc đơn vị của mình.</p>
+            <p><strong>Trạng thái:</strong> dùng mã READY, ASSIGNED, IN_USE, MAINTENANCE, PAUSED hoặc RETIRED. Ngày nhập theo định dạng YYYY-MM-DD.</p>
+            <a class="btn" href="{% url 'vehicle_import_template' %}">Tải mẫu Excel</a>
+        </div>
+        {% if errors %}<div class="form-errors"><strong>Không thể nhập dữ liệu:</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+        <form method="post" enctype="multipart/form-data" class="import-form">
+            {% csrf_token %}
+            <label class="vehicle-field"><span>Tệp Excel (.xlsx)</span><input type="file" name="file" accept=".xlsx" required><small>Giới hạn dung lượng {{ max_file_size_mb }} MB.</small></label>
+            <div class="form-actions"><a class="btn" href="{% url 'vehicle_list' %}">Hủy</a><button class="btn primary" type="submit">Kiểm tra và nhập</button></div>
+        </form>
+    </section>
+</main>
+{% include "vehicles/_vehicle_chat_widget.html" %}
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý nhiên liệu, chi phí</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/finance.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link active" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{% if request.user.profile.position %}{{ request.user.profile.position }}{% else %}Người dùng hệ thống{% endif %}</small></div></div></header>
+    <section class="finance-page">
+        <div class="breadcrumb"><span>⌂</span> Tổng quan <b>›</b> Quản lý nhiên liệu, chi phí</div>
+        <div class="finance-heading">
+            <div class="finance-title"><span class="title-icon">⛽</span><div><h1>Quản lý nhiên liệu, chi phí</h1><p>Theo dõi định mức, cấp phát, quyết toán nhiên liệu và chi phí phương tiện</p></div></div>
+            <div class="heading-actions"><a class="btn" href="{{ export_url }}">⇩ Xuất CSV</a>{% if tab == 'standards' %}{% if can_manage %}<a class="btn primary" href="{% url 'fuel_standard_create' %}">＋ Thêm định mức</a>{% endif %}{% elif tab == 'expenses' %}<a class="btn primary" href="{% url 'vehicle_expense_create' %}">＋ Ghi nhận chi phí</a>{% else %}<a class="btn primary" href="{% url 'fuel_allocation_create' %}">＋ Thêm cấp phát</a>{% endif %}</div>
+        </div>
+        {% if messages %}<div class="finance-messages">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        <div class="finance-kpis">
+            <article><span class="kpi-icon blue">▰</span><div><small>Tổng nhiên liệu cấp phát</small><strong>{{ total_liters|floatformat:2 }} L</strong></div></article>
+            <article><span class="kpi-icon green">◉</span><div><small>Tiêu hao định mức</small><strong>{{ standard_liters|floatformat:2 }} L</strong></div></article>
+            <article><span class="kpi-icon blue">₫</span><div><small>Tiền nhiên liệu cấp phát</small><strong>{{ fuel_cost_total|floatformat:"g" }} đ</strong></div></article>
+            <article><span class="kpi-icon red">!</span><div><small>Vượt định mức / chi phí khác</small><strong>{{ over_count }} / {{ expense_total|floatformat:"g" }} đ</strong></div></article>
+        </div>
+        <div class="finance-charts">
+            <article class="chart-card fuel-trend">
+                <div class="card-heading"><h3><span>▥</span> Cấp phát nhiên liệu theo tháng</h3></div>
+                <div class="dynamic-month-chart">
+                    {% for month in chart_months %}<div class="month-column"><strong>{{ month.liters|floatformat:1 }} L</strong><span class="month-bar" style="height:{{ month.height }}%"></span><small>{{ month.label }}</small></div>{% empty %}<p>Chưa có dữ liệu cấp phát.</p>{% endfor %}
+                </div>
+            </article>
+            <article class="chart-card fuel-unit">
+                <div class="card-heading"><h3><span>▥</span> Cấp phát theo đơn vị</h3></div>
+                <div class="unit-chart">
+                    {% for item in unit_totals %}<div><span class="unit-chart-label">{{ item.unit__name }}</span><span class="unit-chart-track"><i style="width:{{ item.height }}%"></i></span><strong>{{ item.total|floatformat:1 }} L</strong></div>{% empty %}<p>Chưa có dữ liệu cấp phát.</p>{% endfor %}
+                </div>
+            </article>
+            <article class="chart-card fuel-status">
+                <div class="card-heading"><h3><span>▥</span> Đối chiếu định mức</h3></div>
+                <div class="status-summary"><strong>{{ normal_percent }}%</strong><span>Trong định mức</span><small>{{ assessed_count }} lượt đã đối chiếu · ngưỡng {{ fuel_deviation_percent }}%</small></div>
+            </article>
+        </div>
+        <div class="finance-tabs">
+            {% for item in tabs %}<a class="{% if tab == item.key %}active{% endif %}" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+        </div>
+        <form class="finance-filters" method="get">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <label>Từ ngày<input type="date" name="start" value="{{ filters.start }}"></label>
+            <label>Đến ngày<input type="date" name="end" value="{{ filters.end }}"></label>
+            <label>Đơn vị<select name="unit"><option value="">Tất cả</option>{% for unit in units %}<option value="{{ unit.id }}" {% if filters.unit == unit.id|stringformat:"s" %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select></label>
+            <label>Mục đích chuyến<input type="text" name="purpose" value="{{ filters.purpose }}" placeholder="Công tác, tuần tra..."></label>
+            <label class="search-filter"><input type="text" name="q" value="{{ filters.q }}" placeholder="Tìm biển số, mã chuyến, nội dung"></label>
+            <button class="btn primary" type="submit">⌕ Tìm kiếm</button>
+            <a class="btn reset" href="/finance/?tab={{ tab }}">↻ Đặt lại</a>
+        </form>
+        <div class="finance-table-card">
+            {% if tab == 'standards' %}
+            <table><thead><tr><th>Loại phương tiện</th><th>Định mức</th><th>Hiệu lực từ</th><th>Đến ngày</th><th>Căn cứ</th><th>Thao tác</th></tr></thead><tbody>
+                {% for standard in standards %}<tr><td><strong>{{ standard.vehicle_type }}</strong></td><td>{{ standard.liters_per_100km|floatformat:2 }} L/100 km</td><td>{{ standard.effective_from|date:"d/m/Y" }}</td><td>{{ standard.effective_to|date:"d/m/Y"|default:"Không thời hạn" }}</td><td>{{ standard.basis|default:"—" }}</td><td>{% if can_manage %}<a href="{% url 'fuel_standard_update' standard.pk %}">Chỉnh sửa</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="empty-row">Chưa khai báo định mức nhiên liệu.</td></tr>{% endfor %}
+            </tbody></table>
+            {% elif tab == 'expenses' %}
+            <table><thead><tr><th>Ngày</th><th>Đơn vị</th><th>Biển số</th><th>Loại chi phí</th><th>Số tiền</th><th>Tham chiếu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+                {% for expense in expenses %}<tr><td>{{ expense.occurred_at|date:"d/m/Y" }}</td><td>{{ expense.vehicle.unit.name }}</td><td><strong>{{ expense.vehicle.plate_number }}</strong></td><td>{{ expense.expense_type }}</td><td>{{ expense.amount|floatformat:"g" }} đ</td><td>{{ expense.reference|default:"—" }}</td><td><span class="expense-status {{ expense.status|lower }}">{{ expense.get_status_display }}</span>{% if expense.review_note %}<small class="review-note">{{ expense.review_note }}</small>{% endif %}</td><td class="actions">
+                    {% if expense.status == "RECORDED" %}{% if can_manage or expense.created_by_id == request.user.id %}<a href="{% url 'vehicle_expense_update' expense.pk %}">Sửa</a>{% endif %}{% if can_manage %}<form method="post" action="{% url 'vehicle_expense_delete' expense.pk %}">{% csrf_token %}<button class="link-button" type="submit">Xóa</button></form><form method="post" action="{% url 'vehicle_expense_transition' expense.pk 'approve' %}">{% csrf_token %}<button class="link-button" type="submit">Duyệt</button></form><form method="post" action="{% url 'vehicle_expense_transition' expense.pk 'reject' %}">{% csrf_token %}<input name="note" required placeholder="Lý do từ chối"><button class="link-button danger" type="submit">Từ chối</button></form>{% endif %}
+                    {% elif expense.status == "APPROVED" and can_manage %}<form method="post" action="{% url 'vehicle_expense_transition' expense.pk 'settle' %}">{% csrf_token %}<button class="link-button" type="submit">Quyết toán</button></form>{% endif %}
+                </td></tr>{% empty %}<tr><td colspan="8" class="empty-row">Chưa có chi phí phương tiện.</td></tr>{% endfor %}
+            </tbody></table>
+            {% else %}
+            <table><thead><tr><th>Mã</th><th>Ngày cấp phát</th><th>Đơn vị</th><th>Biển số</th><th>Loại xe</th><th>Mã chuyến</th><th>Km</th><th>Lít</th><th>Đơn giá</th><th>Thành tiền</th><th>Định mức / chênh lệch</th><th>Đối chiếu</th><th>Thao tác</th></tr></thead><tbody>
+                {% for row in rows %}<tr>
+                    <td>{{ row.allocation.code }}</td><td>{{ row.allocation.issued_at|date:"d/m/Y" }}</td><td>{{ row.allocation.unit.name }}</td><td><strong>{{ row.allocation.vehicle.plate_number }}</strong></td><td>{{ row.allocation.vehicle.vehicle_type }}</td><td>{{ row.allocation.trip.code|default:"—" }}</td><td>{{ row.allocation.km }}</td><td>{{ row.allocation.liters|floatformat:2 }} L</td><td>{{ row.allocation.unit_price|floatformat:"g" }} đ</td><td>{{ row.allocation.amount|floatformat:"g" }} đ</td>
+                    <td>{% if row.standard_liters != None %}{{ row.standard_liters|floatformat:2 }} L{% if row.deviation != None %} / {{ row.deviation|floatformat:2 }} L{% endif %}{% else %}Thiếu định mức{% endif %}</td>
+                    <td>{% if row.status == "OVER" %}<span class="fuel-status over">{% if row.is_settled %}Đã quyết toán · {% endif %}▲ Vượt định mức</span>{% elif row.status == "NO_STANDARD" %}<span class="fuel-status no-standard">! Thiếu định mức</span>{% else %}<span class="fuel-status normal">{% if row.is_settled %}Đã quyết toán{% else %}● Trong định mức{% endif %}</span>{% endif %}</td>
+                    <td class="actions">
+                        {% if not row.is_settled and row.status != "NO_STANDARD" and can_manage %}<form method="post" action="{% url 'fuel_settle' row.allocation.pk %}">{% csrf_token %}<button class="link-button" type="submit">Quyết toán</button></form>{% endif %}
+                        {% if not row.is_settled and row.allocation.created_by_id == request.user.id or not row.is_settled and can_manage %}<a href="{% url 'fuel_allocation_update' row.allocation.pk %}">Sửa</a>{% endif %}
+                        {% if can_manage and not row.is_settled %}<form method="post" action="{% url 'fuel_allocation_delete' row.allocation.pk %}">{% csrf_token %}<button class="link-button danger" type="submit">Xóa</button></form>{% endif %}
+                    </td>
+                </tr>{% empty %}<tr><td colspan="13" class="empty-row">Chưa có dữ liệu cấp phát nhiên liệu.</td></tr>{% endfor %}
+            </tbody></table>
+            {% endif %}
+            {% if tab == "expenses" %}{% with current_page=expense_page %}{% with page_param="expense_page" %}{% include "finance/pagination.html" %}{% endwith %}{% endwith %}
+            {% elif tab == "allocations" or tab == "settlements" %}{% with current_page=page_obj %}{% with page_param="page" %}{% include "finance/pagination.html" %}{% endwith %}{% endwith %}{% endif %}
+        </div>
+        <div class="formula-notice"><span>ⓘ</span><p><strong>Tiêu hao định mức = số km × định mức (lít/100 km) / 100.</strong> Chỉ quản lý tài chính được quyết toán, duyệt hoặc từ chối chi phí.</p></div>
+    </section>
+</main>
+</body>
+</html>

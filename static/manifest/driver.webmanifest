@@ -1,0 +1,19 @@
+{
+  "name": "Ứng dụng lái xe - Quản lý phương tiện",
+  "short_name": "Lái xe",
+  "description": "Cập nhật chuyến xe, nhiên liệu và tình trạng phương tiện.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#083d79",
+  "icons": [
+    {
+      "src": "/static/icons/driver-app.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

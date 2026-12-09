@@ -1,0 +1,36 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ heading }} | Quản lý phương tiện</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/vehicles.css' %}">
+</head>
+<body>
+<main class="vehicle-form-page">
+    <div class="breadcrumb"><a href="{% url 'vehicle_list' %}">Quản lý hồ sơ phương tiện</a><b>›</b>{{ heading }}</div>
+    <section class="vehicle-form-card">
+        <div class="vehicle-form-heading"><div><h1>{{ heading }}</h1><p>Nhập đầy đủ thông tin nhận dạng, nguồn gốc và tình trạng phương tiện.</p></div><a class="btn" href="{% url 'vehicle_list' %}">← Danh sách</a></div>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="vehicle-fields">
+                {% for field in form %}
+                    <label class="vehicle-field {% if field.name == 'note' %}wide{% endif %}">
+                        <span>{{ field.label }}{% if field.field.required %} <b>*</b>{% endif %}</span>
+                        {{ field }}
+                        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="field-error">{{ field.errors|striptags }}</small>{% endif %}
+                    </label>
+                {% endfor %}
+            </div>
+            <div class="form-actions"><a class="btn" href="{% url 'vehicle_list' %}">Hủy</a><button class="btn primary" type="submit">{{ submit_label }}</button></div>
+        </form>
+    </section>
+</main>
+{% include "vehicles/_vehicle_chat_widget.html" %}
+</body>
+</html>

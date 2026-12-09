@@ -1,0 +1,17 @@
+<div class="table-footer">
+    <span>Hiển thị {{ current_page.start_index }}–{{ current_page.end_index }} / {{ current_page.paginator.count }} bản ghi</span>
+    <div class="pagination">
+        {% if current_page.has_previous %}
+            {% if page_param == 'expense_page' %}<a href="{% querystring expense_page=current_page.previous_page_number %}">‹</a>{% else %}<a href="{% querystring page=current_page.previous_page_number %}">‹</a>{% endif %}
+        {% endif %}
+        {% for number in current_page.paginator.page_range %}
+            {% if number == current_page.number %}<strong>{{ number }}</strong>
+            {% elif number <= 5 or number == current_page.paginator.num_pages %}
+                {% if page_param == 'expense_page' %}<a href="{% querystring expense_page=number %}">{{ number }}</a>{% else %}<a href="{% querystring page=number %}">{{ number }}</a>{% endif %}
+            {% endif %}
+        {% endfor %}
+        {% if current_page.has_next %}
+            {% if page_param == 'expense_page' %}<a href="{% querystring expense_page=current_page.next_page_number %}">›</a>{% else %}<a href="{% querystring page=current_page.next_page_number %}">›</a>{% endif %}
+        {% endif %}
+    </div>
+</div>

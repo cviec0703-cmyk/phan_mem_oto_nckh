@@ -1,0 +1,169 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ order.code }} | Điều phối</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+{% include 'includes/sidebar.html' with active_menu='dispatch' %}
+<main class="dispatch-detail-page">
+    <div class="breadcrumb"><a href="{% url 'dispatch_list' %}">Quản lý phân bổ, điều phối</a><b>›</b>{{ order.code }}</div>
+    <section class="dispatch-detail-card">
+        <div class="dispatch-detail-heading">
+            <div><h1>{{ order.code }} <span class="dispatch-status status-{{ order.status|lower }}"><i></i>{{ order.get_status_display }}</span></h1><p>{{ order.purpose }}</p></div>
+            <div class="heading-actions"><a class="btn" href="{% url 'dispatch_list' %}">← Danh sách</a>{% if can_approve %}<a class="btn primary" href="?tab=approvals">Duyệt đề nghị</a>{% endif %}<a class="btn" href="{% url 'dispatch_print' order.id %}" target="_blank">In quyết định</a>{% if order.status == 'DRAFT' or order.status == 'REVISION' %}<a class="btn primary" href="{% url 'dispatch_edit' order.id %}">Chỉnh sửa</a>{% endif %}</div>
+        </div>
+        {% if messages %}<div class="dispatch-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        <nav class="dispatch-detail-tabs">
+            <a class="{% if active_tab == 'general' %}active{% endif %}" href="?tab=general">Thông tin chung</a>
+            <a class="{% if active_tab == 'assignment' %}active{% endif %}" href="?tab=assignment">Phương tiện và lái xe</a>
+            <a class="{% if active_tab == 'approvals' %}active{% endif %}" href="?tab=approvals">Quy trình phê duyệt ({{ approvals|length }})</a>
+            <a class="{% if active_tab == 'history' %}active{% endif %}" href="?tab=history">Lịch sử</a>
+        </nav>
+
+        {% if active_tab == 'general' %}
+        <div class="dispatch-info-grid">
+            <section class="dispatch-info-card"><h2>Thông tin đề nghị</h2><dl>
+                <dt>Mã đề nghị</dt><dd>{{ order.code }}</dd>
+                <dt>Đơn vị đề nghị</dt><dd>{{ order.unit.name }}</dd>
+                <dt>Người đề nghị</dt><dd>{{ order.requester.profile.full_name|default:order.requester.get_full_name|default:order.requester.username }}</dd>
+                <dt>Mục đích sử dụng</dt><dd>{{ order.purpose }}</dd>
+                <dt>Nội dung chi tiết</dt><dd>{{ order.reason|default:"—"|linebreaksbr }}</dd>
+                <dt>Thời gian dự kiến</dt><dd>{{ order.starts_at|date:"d/m/Y H:i" }} – {{ order.ends_at|date:"d/m/Y H:i" }}</dd>
+                <dt>Tạo lúc</dt><dd>{{ order.created_at|date:"d/m/Y H:i" }}</dd>
+            </dl></section>
+            <section class="dispatch-info-card"><h2>Tóm tắt phân công</h2>
+                {% if order.vehicle %}<p><strong>{{ order.vehicle.plate_number }}</strong> · {{ order.vehicle.brand }} {{ order.vehicle.vehicle_type }}</p>{% else %}<p class="dispatch-muted">Chưa phân công phương tiện.</p>{% endif %}
+                {% if drivers %}<ul class="dispatch-driver-list">{% for driver in drivers %}<li>{{ driver.full_name }} · GPLX {{ driver.license_code }}</li>{% endfor %}</ul>{% else %}<p class="dispatch-muted">Chưa phân công lái xe.</p>{% endif %}
+                {% if trip %}<p class="dispatch-trip-link">Mã chuyến sử dụng: <a href="/operations/?selected={{ trip.id }}">{{ trip.code }}</a></p>{% endif %}
+                {% if can_request or is_manager %}
+                    {% if order.status == 'DRAFT' or order.status == 'PENDING' or order.status == 'REVISION' or order.status == 'APPROVED' %}
+                    <a class="btn primary" href="?tab=assignment">Phân công phương tiện và chỉ định tài xế</a>
+                    {% elif order.status == 'COMPLETED' %}
+                    <p class="dispatch-muted">Nhiệm vụ đã hoàn thành nên không thể thay đổi phân công hiện tại.</p>
+                    <a class="btn primary" href="{% url 'dispatch_create' %}">＋ Tạo nhiệm vụ mới cho tài xế</a>
+                    {% else %}
+                    <a class="btn" href="?tab=assignment">Xem thông tin phân công</a>
+                    {% endif %}
+                {% else %}
+                    <a class="btn" href="?tab=assignment">Xem thông tin phân công</a>
+                {% endif %}
+            </section>
+        </div>
+        {% if can_request or is_manager %}
+        {% if order.status == 'DRAFT' or order.status == 'PENDING' or order.status == 'REVISION' or order.status == 'APPROVED' %}
+        <form class="dispatch-cancel-form" method="post">
+            {% csrf_token %}<input type="hidden" name="action" value="cancel">
+            <label>Lý do hủy<input name="reason" required maxlength="500" placeholder="Nêu lý do hủy đề nghị"></label>
+            <button class="btn danger" type="submit">Hủy đề nghị</button>
+        </form>
+        {% endif %}{% endif %}
+
+        {% elif active_tab == 'assignment' %}
+        <div class="dispatch-info-grid">
+            <section class="dispatch-info-card"><h2>Phương tiện và lái xe</h2>
+                {% if order.vehicle %}
+                <dl><dt>Phương tiện</dt><dd>{{ order.vehicle.plate_number }} · {{ order.vehicle.brand }} {{ order.vehicle.vehicle_type }}</dd><dt>Số km hiện tại</dt><dd>{{ order.vehicle.current_km }} km</dd><dt>Trạng thái xe</dt><dd>{{ order.vehicle.get_status_display }}</dd></dl>
+                {% else %}<p class="dispatch-muted">Chưa phân công phương tiện.</p>{% endif %}
+                {% if drivers %}<h3>Lái xe được phân công</h3><ul class="dispatch-driver-list">{% for driver in drivers %}<li>{{ driver.full_name }} · {{ driver.license_code }} · Hạn GPLX {{ driver.license_expiry|date:"d/m/Y" }}</li>{% endfor %}</ul>{% else %}<p class="dispatch-muted">Chưa phân công lái xe.</p>{% endif %}
+                {% if trip %}<h3>Tiến trình sử dụng</h3><dl><dt>Mã chuyến</dt><dd>{{ trip.code }}</dd><dt>Bắt đầu thực tế</dt><dd>{{ trip.starts_at|date:"d/m/Y H:i" }}</dd><dt>Số km đầu</dt><dd>{{ trip.km_before|default:"—" }}</dd>{% if trip.km_after != None %}<dt>Kết thúc thực tế</dt><dd>{{ trip.ends_at|date:"d/m/Y H:i" }}</dd><dt>Số km cuối</dt><dd>{{ trip.km_after }}</dd><dt>Quãng đường</dt><dd>{{ trip.distance_km }} km</dd><dt>Tình trạng bàn giao</dt><dd>{{ trip.return_condition }}</dd>{% endif %}</dl>{% endif %}
+            </section>
+            <section class="dispatch-info-card">
+                {% if can_request or is_manager %}
+                {% if order.status == 'DRAFT' or order.status == 'PENDING' or order.status == 'REVISION' or order.status == 'APPROVED' %}
+                <h2>Phân công phương tiện và chỉ định tài xế</h2>
+                <form method="post" class="dispatch-inline-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="assign">
+                    {% for field in assignment_form %}
+                        {% if field.name == 'drivers' %}
+                    <div class="dispatch-driver-field full">
+                        <span class="dispatch-driver-label">{{ field.label }}</span>
+                        <div class="dispatch-driver-checkboxes">{{ field }}</div>
+                        {% if field.help_text %}<small class="dispatch-driver-help">{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}
+                        {% if is_manager %}<a class="dispatch-driver-manage-link" href="/admin/dispatch/driver/">Cập nhật hồ sơ GPLX của tài xế</a>{% endif %}
+                    </div>
+                        {% else %}
+                    <label>{{ field.label }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>
+                        {% endif %}
+                    {% endfor %}
+                    <p class="dispatch-form-note">Sau khi lưu, nhiệm vụ của tài xế sẽ ở trạng thái chờ xác nhận. Hệ thống kiểm tra trùng lịch, tình trạng xe và hạn giấy phép.</p>
+                    <button class="btn primary" type="submit">Lưu phân công phương tiện và tài xế</button>
+                </form>
+                {% endif %}
+                {% endif %}
+                {% if order.status == 'COMPLETED' and can_request or order.status == 'COMPLETED' and is_manager %}
+                <div class="dispatch-action-form">
+                    <p>Đây là nhiệm vụ đã hoàn thành. Muốn giao việc mới, hãy tạo một nhiệm vụ điều động mới để giữ nguyên lịch sử chuyến này.</p>
+                    <a class="btn primary" href="{% url 'dispatch_create' %}">＋ Tạo nhiệm vụ mới cho tài xế</a>
+                </div>
+                {% endif %}
+
+                {% if order.status == 'APPROVED' and can_request or order.status == 'APPROVED' and is_manager %}
+                <form method="post" class="dispatch-action-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="start">
+                    <p>Chỉ bắt đầu sau thời điểm dự kiến; hệ thống sẽ ghi số km đầu và tạo chuyến trong phân hệ Sử dụng.</p>
+                    <button class="btn primary" type="submit">Bắt đầu điều động</button>
+                </form>
+                {% endif %}
+
+                {% if order.status == 'IN_USE' and can_request or order.status == 'IN_USE' and is_manager %}
+                <h2>Ghi nhận kết thúc chuyến</h2>
+                <form method="post" class="dispatch-inline-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="finish">
+                    {% for field in finish_form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>{% endfor %}
+                    <button class="btn primary" type="submit">Kết thúc và chờ bàn giao</button>
+                </form>
+                {% endif %}
+
+                {% if order.status == 'REVIEW' and can_request or order.status == 'REVIEW' and is_manager %}
+                <form method="post" class="dispatch-action-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="handover">
+                    <p>Xác nhận đã nhận lại phương tiện và chuyển xe sang trạng thái đã ghi nhận.</p>
+                    <button class="btn primary" type="submit">Xác nhận bàn giao</button>
+                </form>
+                {% endif %}
+            </section>
+        </div>
+
+        {% elif active_tab == 'approvals' %}
+        <div class="dispatch-info-grid">
+            <section class="dispatch-info-card"><h2>Lịch sử phê duyệt</h2>
+                <div class="dispatch-record-list">
+                {% for approval in approvals %}
+                    <article><div><strong>{{ approval.get_result_display }} · Cấp {{ approval.level }}</strong><small>{{ approval.approver.get_full_name|default:approval.approver.username }} · {{ approval.created_at|date:"d/m/Y H:i" }}</small>{% if approval.reason %}<p>{{ approval.reason }}</p>{% endif %}</div></article>
+                {% empty %}<p class="dispatch-muted">Chưa có ý kiến phê duyệt.</p>{% endfor %}
+                </div>
+            </section>
+            <section class="dispatch-info-card">
+                {% if can_approve %}
+                <h2>Thẩm định đề nghị</h2>
+                {% if order.requester_id == request.user.id %}<p class="dispatch-muted">Người tạo đề nghị có thể tự phê duyệt; quyết định sẽ được ghi vào lịch sử.</p>{% endif %}
+                <form method="post" class="dispatch-inline-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="approve">
+                    {% for field in approval_form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>{% endfor %}
+                    <button class="btn primary" type="submit">Ghi nhận quyết định</button>
+                </form>
+                {% elif order.status == 'PENDING' %}<p class="dispatch-muted">Đề nghị đang chờ người có thẩm quyền phê duyệt.</p>
+                {% else %}<p class="dispatch-muted">Trạng thái hiện tại: {{ order.get_status_display }}.</p>{% endif %}
+            </section>
+        </div>
+
+        {% else %}
+        <section class="dispatch-info-card"><h2>Nhật ký điều động</h2>
+            <div class="dispatch-record-list">
+            {% for item in history %}
+                <article><div><strong>{{ item.action }}</strong><small>{{ item.created_at|date:"d/m/Y H:i" }} · {{ item.performed_by.get_full_name|default:item.performed_by.username|default:"Hệ thống" }}</small>{% if item.detail %}<p>{{ item.detail }}</p>{% endif %}</div></article>
+            {% empty %}<p class="dispatch-muted">Chưa có hoạt động được ghi nhận.</p>{% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

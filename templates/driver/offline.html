@@ -1,0 +1,18 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#083d79">
+    <title>Đang ngoại tuyến | Ứng dụng lái xe</title>
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}">
+</head>
+<body class="driver-login-page">
+    <main class="driver-login-card">
+        <h1>Đang ngoại tuyến</h1>
+        <p>Không thể tải dữ liệu chuyến đi khi chưa có kết nối. Các nháp đã lưu trên trang ứng dụng sẽ được giữ trên thiết bị.</p>
+        <a class="driver-button primary" href="/">Thử kết nối lại</a>
+    </main>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ support.code }} | Hỗ trợ liên đơn vị</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+<main class="dispatch-detail-page">
+    <div class="breadcrumb"><a href="{% url 'inter_unit_support_list' %}">Hỗ trợ liên đơn vị</a><b>›</b>{{ support.code }}</div>
+    <section class="dispatch-detail-card">
+        <div class="dispatch-detail-heading">
+            <div><h1>{{ support.code }} <span class="dispatch-status support-status-{{ support.status|lower }}"><i></i>{{ support.get_status_display }}</span></h1><p>{{ support.purpose }}</p></div>
+            <div class="heading-actions"><a class="btn" href="{% url 'inter_unit_support_list' %}">← Danh sách hỗ trợ</a></div>
+        </div>
+        {% if messages %}<div class="dispatch-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        <div class="dispatch-info-grid">
+            <section class="dispatch-info-card">
+                <h2>Thông tin yêu cầu</h2>
+                <dl>
+                    <dt>Đơn vị yêu cầu</dt><dd>{{ support.requesting_unit.name }}</dd>
+                    <dt>Đơn vị hỗ trợ</dt><dd>{{ support.supporting_unit.name }}</dd>
+                    <dt>Địa điểm</dt><dd>{{ support.destination }}</dd>
+                    <dt>Loại xe mong muốn</dt><dd>{{ support.requested_vehicle_type|default:"Linh hoạt" }}</dd>
+                    <dt>Thời gian</dt><dd>{{ support.starts_at|date:"d/m/Y H:i" }} – {{ support.ends_at|date:"d/m/Y H:i" }}</dd>
+                    <dt>Người đề nghị</dt><dd>{{ support.requested_by.get_full_name|default:support.requested_by.username }}</dd>
+                    <dt>Chi tiết</dt><dd>{{ support.reason|default:"—"|linebreaksbr }}</dd>
+                    {% if support.response_note %}<dt>Phản hồi</dt><dd>{{ support.response_note|linebreaksbr }}</dd>{% endif %}
+                </dl>
+            </section>
+            <section class="dispatch-info-card">
+                <h2>Phương tiện được huy động</h2>
+                {% if support.dispatch_order %}
+                    {% if support.dispatch_order.vehicle %}<p><strong>{{ support.dispatch_order.vehicle.plate_number }}</strong> · {{ support.dispatch_order.vehicle.vehicle_type }}</p>{% endif %}
+                    <ul class="dispatch-driver-list">
+                        {% for assignment in support.dispatch_order.assignment.drivers.all %}
+                            <li>{{ assignment.driver.full_name }} · {{ assignment.get_status_display }}</li>
+                        {% empty %}<li>Chưa có tài xế</li>{% endfor %}
+                    </ul>
+                    {% if trip %}
+                    <dl>
+                        <dt>Mã chuyến</dt><dd>{{ trip.code }}</dd>
+                        <dt>Km đầu / cuối</dt><dd>{{ trip.km_before|default:"—" }} / {{ trip.km_after|default:"Chưa kết thúc" }}</dd>
+                        <dt>Quãng đường</dt><dd>{{ trip.distance_km }} km</dd>
+                    </dl>
+                    {% endif %}
+                    {% if is_provider %}<p><a class="dispatch-trip-link" href="{% url 'dispatch_detail' support.dispatch_order_id %}?tab=assignment">Mở hồ sơ điều động và theo dõi tài xế</a></p>{% endif %}
+                {% else %}
+                    <p class="dispatch-muted">Đơn vị hỗ trợ chưa phân công phương tiện và tài xế.</p>
+                {% endif %}
+            </section>
+        </div>
+
+        {% if support.status == "PENDING" and is_provider %}
+        <section class="dispatch-info-card support-action-card">
+            <h2>Tiếp nhận và phân công hỗ trợ</h2>
+            <p class="dispatch-muted">Chọn xe và tài xế thuộc {{ support.supporting_unit.name }}. Hệ thống kiểm tra lịch, tình trạng xe và giấy phép trước khi tạo nhiệm vụ.</p>
+            <form method="post" class="dispatch-inline-form">
+                {% csrf_token %}<input type="hidden" name="action" value="accept">
+                {% for field in assignment_form %}
+                    {% if field.name == 'drivers' %}
+                    <div class="dispatch-driver-field full">
+                        <span class="dispatch-driver-label">{{ field.label }}</span>
+                        <div class="dispatch-driver-checkboxes">{{ field }}</div>
+                        {% if field.help_text %}<small class="dispatch-driver-help">{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}
+                    </div>
+                    {% else %}
+                    <label>{{ field.label }}{{ field }}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>
+                    {% endif %}
+                {% endfor %}
+                <button class="btn primary" type="submit">Chấp nhận và giao nhiệm vụ</button>
+            </form>
+            <form method="post" class="support-decline-form">
+                {% csrf_token %}<input type="hidden" name="action" value="decline">
+                <label>Lý do từ chối<textarea name="response_note" required rows="2"></textarea></label>
+                <button class="btn danger" type="submit">Từ chối yêu cầu</button>
+            </form>
+        </section>
+        {% endif %}
+
+        {% if trip %}
+        <section class="dispatch-info-card support-cost-card">
+            <h2>Chi phí thực tế cần thu hồi</h2>
+            {% if trip.status == "COMPLETED" %}
+                <p class="dispatch-muted">Nhiên liệu tính theo các lần cấp phát ghi nhận cho chuyến; chi phí khác phải kèm mã hóa đơn/chứng từ.</p>
+                <div class="support-cost-summary">
+                    <div><span>Nhiên liệu</span><strong>{{ actual_fuel_total|floatformat:"g" }} đ</strong></div>
+                    <div><span>Chi phí khác</span><strong>{{ actual_other_total|floatformat:"g" }} đ</strong></div>
+                    <div><span>Tổng thực tế</span><strong>{{ actual_total|floatformat:"g" }} đ</strong></div>
+                </div>
+                <h3>Các lần cấp phát nhiên liệu</h3>
+                <div class="support-cost-items">
+                    {% for allocation in fuel_allocations %}
+                        <article><span>{{ allocation.issued_at|date:"d/m/Y" }} · {{ allocation.liters|floatformat:2 }} L × {{ allocation.unit_price|floatformat:"g" }} đ</span><strong>{{ allocation.amount|floatformat:"g" }} đ</strong><small>Km {{ allocation.km }}{% if allocation.document_number %} · CT {{ allocation.document_number }}{% endif %}</small></article>
+                    {% empty %}<p class="dispatch-muted">Chưa ghi nhận cấp phát nhiên liệu có liên kết với chuyến.</p>{% endfor %}
+                </div>
+                <h3>Chi phí khác có chứng từ</h3>
+                <div class="support-cost-items">
+                    {% for item in other_costs %}
+                        <article><span>{{ item.get_category_display }} · {{ item.occurred_on|date:"d/m/Y" }}</span><strong>{{ item.amount|floatformat:"g" }} đ</strong><small>{{ item.description }} · Chứng từ {{ item.document_reference }}</small></article>
+                    {% empty %}<p class="dispatch-muted">Chưa ghi nhận chi phí khác.</p>{% endfor %}
+                </div>
+
+                {% if is_provider and support.status == "WAITING_CONFIRMATION" %}
+                    <form method="post" class="dispatch-action-form">
+                        {% csrf_token %}<input type="hidden" name="action" value="confirm_provider_cost">
+                        <p>Xác nhận tổng chi phí thực tế để chuyển sang đơn vị yêu cầu đối chiếu.</p>
+                        <button class="btn primary" type="submit">Xác nhận chi phí {{ actual_total|floatformat:"g" }} đ</button>
+                    </form>
+                    <form method="post" class="dispatch-inline-form support-add-cost-form">
+                        {% csrf_token %}<input type="hidden" name="action" value="add_cost">
+                        <h3>Ghi nhận chi phí phát sinh</h3>
+                        {% for field in cost_form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>{% endfor %}
+                        <button class="btn" type="submit">Thêm chi phí có chứng từ</button>
+                    </form>
+                {% endif %}
+
+                {% if is_requester and support.status == "WAITING_RECEIVER" %}
+                    <div class="dispatch-action-form">
+                        <p>Đơn vị hỗ trợ đã xác nhận: nhiên liệu {{ support.confirmed_fuel_amount|floatformat:"g" }} đ, chi phí khác {{ support.confirmed_other_amount|floatformat:"g" }} đ, tổng cộng <strong>{{ support.confirmed_total|floatformat:"g" }} đ</strong>.</p>
+                        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm_receiver_cost"><button class="btn primary" type="submit">Xác nhận số tiền cần hoàn trả</button></form>
+                    </div>
+                {% endif %}
+
+                {% if is_provider and support.status == "CONFIRMED" %}
+                    <div class="dispatch-action-form">
+                        <p>Hai bên đã xác nhận số tiền {{ support.confirmed_total|floatformat:"g" }} đ. Ghi nhận khi đơn vị yêu cầu đã hoàn trả.</p>
+                        <form method="post" class="dispatch-inline-form support-payment-form">
+                            {% csrf_token %}<input type="hidden" name="action" value="record_payment">
+                            {% for field in payment_form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>{% endfor %}
+                            <button class="btn primary" type="submit">Ghi nhận đã hoàn trả {{ support.confirmed_total|floatformat:"g" }} đ</button>
+                        </form>
+                    </div>
+                {% endif %}
+
+                {% if support.status == "PAID" %}
+                    <div class="support-paid-note"><strong>Đã hoàn trả {{ support.paid_amount|floatformat:"g" }} đ</strong><span>Ngày {{ support.paid_on|date:"d/m/Y" }}{% if support.payment_reference %} · Chứng từ {{ support.payment_reference }}{% endif %}</span></div>
+                {% endif %}
+            {% else %}
+                <p class="dispatch-muted">Tổng kết chi phí sẽ khả dụng sau khi tài xế hoàn thành chuyến và ghi nhận số km kết thúc.</p>
+            {% endif %}
+            {% if support.provider_confirmed_at %}<p class="dispatch-muted">Đơn vị hỗ trợ xác nhận {{ support.provider_confirmed_at|date:"d/m/Y H:i" }} · {{ support.provider_confirmed_by.get_full_name|default:support.provider_confirmed_by.username }}</p>{% endif %}
+            {% if support.receiver_confirmed_at %}<p class="dispatch-muted">Đơn vị yêu cầu xác nhận {{ support.receiver_confirmed_at|date:"d/m/Y H:i" }} · {{ support.receiver_confirmed_by.get_full_name|default:support.receiver_confirmed_by.username }}</p>{% endif %}
+        </section>
+        {% endif %}
+
+        {% if support.status == "PENDING" and is_requester %}
+        <form method="post" class="dispatch-cancel-form">
+            {% csrf_token %}<input type="hidden" name="action" value="cancel">
+            <button class="btn danger" type="submit">Hủy yêu cầu hỗ trợ</button>
+        </form>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>

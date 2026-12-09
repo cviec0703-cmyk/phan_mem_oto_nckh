@@ -1,0 +1,164 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Trang chủ | {{ system_configuration.system_name }}</title>
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <script src="{% static 'js/dashboard-donut.js' %}?v=hover-3" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand">
+        <div class="brand-mark"><span>CA</span></div>
+        <div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div>
+    </div>
+    <nav>
+        <a class="nav-link active" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar">
+        <h1>Trang chủ</h1>
+        <div class="top-actions">
+            <button class="theme-toggle" type="button" data-theme-toggle aria-label="Chuyển sang giao diện tối" aria-pressed="false" title="Chuyển sang giao diện tối">
+                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"/></svg>
+                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+            </button>
+            <div class="notification-menu" data-notification-menu>
+                <button class="notification{% if not alert_count %} notification-clear{% endif %}" type="button" data-notification-button data-count="{{ alert_count }}" data-suggestion-count="{{ pending_driver_suggestion_count }}" data-user="{% if request.user.is_authenticated %}{{ request.user.pk }}{% else %}guest{% endif %}" {% if can_review_driver_suggestions %}data-suggestions-url="{% url 'dashboard_driver_suggestion_notifications' %}"{% endif %} aria-label="Mở thông báo, {{ alert_count }} mục cần chú ý" aria-expanded="false" aria-controls="notification-panel">
+                    <svg class="notification-bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>
+                    <span class="notification-count" aria-hidden="true">{{ alert_count }}</span>
+                </button>
+                <section class="notification-panel" id="notification-panel" data-notification-panel aria-label="Danh sách thông báo" hidden>
+                    <div class="notification-panel-heading">
+                        <div><strong>Thông báo</strong><small data-notification-summary>{{ notification_alerts|length }} mục hiển thị · {{ alert_count }} mục cần chú ý</small></div>
+                        <button class="notification-close" type="button" data-notification-close aria-label="Đóng thông báo">×</button>
+                    </div>
+                    <div class="notification-list">
+                        {% for alert in notification_alerts %}
+                            <a class="notification-item" href="{{ alert.url }}"{% if alert.suggestion_id %} data-driver-suggestion-id="{{ alert.suggestion_id }}"{% endif %}>
+                                <span class="notification-item-icon {{ alert.class }}">{{ alert.icon }}</span>
+                                <span><strong>{{ alert.title }}</strong><small>{{ alert.detail }}</small></span>
+                            </a>
+                        {% empty %}
+                            <p class="notification-empty">Hiện không có thông báo cần xử lý.</p>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+            <div class="avatar">{{ display_name|slice:":1"|upper }}</div>
+            <div class="account-name"><strong>{{ display_name }}</strong><small>{{ position }}</small></div>
+        </div>
+    </header>
+    <section class="content">
+        <div class="welcome">
+            <div><h2>Xin chào, {{ display_name }}!</h2><p>Chào mừng bạn đến với Hệ thống quản lý phương tiện ô tô<br>Công an tỉnh.</p></div>
+            <div class="welcome-time"><span>▣</span> {{ today_label }}</div>
+        </div>
+        <div class="kpis">
+            <article class="vehicle-kpi"><span class="kpi-icon blue">🚘</span><div><small>Tổng phương tiện</small><strong>{{ total_vehicles }}</strong><small class="kpi-detail">Theo hồ sơ phương tiện</small></div></article>
+            <article class="active-kpi"><span class="kpi-icon green">✓</span><div><small>Đang hoạt động</small><strong>{{ ready_vehicles|add:in_use_vehicles }}</strong><small class="kpi-detail">{{ ready_vehicles }} sẵn sàng · {{ in_use_vehicles }} đang sử dụng</small></div></article>
+            <article class="maintenance-kpi"><span class="kpi-icon orange">⚒</span><div><small>Đang bảo dưỡng</small><strong>{{ maintenance_vehicles }}</strong><small class="kpi-detail">Theo trạng thái phương tiện</small></div></article>
+            <article class="attention-kpi"><span class="kpi-icon red">!</span><div><small>Phương tiện cần kiểm tra</small><strong>{{ attention_vehicles }}</strong><small class="kpi-detail">{{ alert_count }} cảnh báo / công việc cần chú ý</small></div></article>
+        </div>
+        <div class="dashboard-grid">
+            <article class="card vehicle-types-card">
+                <h3 class="dashboard-card-title"><svg class="dashboard-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V10m5 9V5m5 14v-7m5 7V8M2 19h20"/></svg>Thống kê theo loại phương tiện</h3>
+                <div class="chart-type">
+                    <div class="donut" data-vehicle-donut style="background:{{ vehicle_type_gradient }}">
+                        <div class="donut-center"><strong>{{ total_vehicles }}</strong><small>Tổng số xe</small></div>
+                    </div>
+                    <div class="donut-tooltip" data-donut-tooltip role="tooltip" aria-hidden="true"></div>
+                    <div class="chart-legend">
+                    {% for item in vehicle_type_counts|slice:":12" %}
+                        <div class="donut-legend-item"
+                             data-donut-label="{{ item.vehicle_type|default:'Khác' }}"
+                             data-donut-count="{{ item.count }}"
+                             data-donut-percent="{{ item.percentage }}"
+                             data-donut-start="{{ item.start_percentage }}"
+                             data-donut-end="{{ item.end_percentage }}">
+                            <i class="legend-dot" style="background:{{ item.color }}"></i>
+                        </div>
+                    {% empty %}
+                        <p class="empty">Chưa có dữ liệu phương tiện.</p>
+                    {% endfor %}
+                    </div>
+                </div>
+            </article>
+            <article class="card schedule-card">
+                <div class="card-heading"><h3 class="dashboard-card-title"><svg class="dashboard-card-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4m9-4v4M4 9h16"/></svg>{{ schedule_title }}</h3><a href="/dispatch/">Xem tất cả →</a></div>
+                {% for item in schedule_orders %}
+                    <div class="schedule"><span class="date"><strong>{{ item.day }}</strong><small>{{ item.weekday }}</small></span><div><strong>{{ item.order.purpose }}</strong><small>{{ item.order.unit.name }} · {{ item.time }} · {{ item.order.get_status_display }}{% if item.order.vehicle %} · {{ item.order.vehicle.plate_number }}{% endif %}</small></div></div>
+                {% empty %}
+                    <p class="empty">Không có lịch điều động sắp tới.</p>
+                {% endfor %}
+            </article>
+            <article class="card alert-card">
+            <div class="card-heading"><h3 class="dashboard-card-title"><svg class="dashboard-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>Cảnh báo &amp; Thông báo</h3><a href="/maintenance/">Xem chi tiết →</a></div>
+                {% for alert in dashboard_alerts %}
+                    <a class="alert {{ alert.class }}" href="{{ alert.url }}"{% if alert.suggestion_id %} data-driver-suggestion-id="{{ alert.suggestion_id }}"{% endif %}><span>{{ alert.icon }}</span><div><strong>{{ alert.title }}</strong><small>{{ alert.detail }}</small></div></a>
+                {% empty %}
+                    <p class="empty">Hiện không có cảnh báo cần xử lý.</p>
+                {% endfor %}
+            </article>
+            <article class="card usage-card">
+            <div class="card-heading"><h3 class="dashboard-card-title"><svg class="dashboard-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 15l4-4 4 3 6-8"/><circle cx="5" cy="15" r="1"/><circle cx="9" cy="11" r="1"/><circle cx="13" cy="14" r="1"/><circle cx="19" cy="6" r="1"/></svg>Biểu đồ tình hình sử dụng phương tiện</h3><div class="chart-key"><span class="current">7 ngày gần nhất</span><span class="previous">7 ngày trước</span></div></div>
+                <div class="line-chart">
+                    <div class="axis-y"><span>{{ chart_max }}</span><span>{{ chart_mid_high }}</span><span>{{ chart_mid_low }}</span><span>0</span></div>
+                    <svg viewBox="0 0 700 180" role="img" aria-label="Biểu đồ sử dụng phương tiện">
+                        <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3185ef" stop-opacity=".12"/><stop offset="1" stop-color="#3185ef" stop-opacity="0"/></linearGradient></defs>
+                        <g class="grid-lines"><line x1="0" y1="20" x2="700" y2="20"/><line x1="0" y1="70" x2="700" y2="70"/><line x1="0" y1="120" x2="700" y2="120"/><line x1="0" y1="168" x2="700" y2="168"/></g>
+                        <path class="previous-line" d="{{ chart_previous_path }}"/>
+                        <path class="area" d="{{ chart_area_path }}"/>
+                        <path class="current-line" d="{{ chart_current_path }}"/>
+                        <g class="chart-dots">{% for dot in chart_dots %}<circle cx="{{ dot.x }}" cy="{{ dot.y }}" r="4"/>{% endfor %}</g>
+                    </svg>
+                    <div class="axis-x">{% for day in chart_day_labels %}<span title="{{ day.value }} chuyến">{{ day.label }}</span>{% endfor %}</div>
+                </div>
+            </article>
+            <article class="card map-card">
+                <div class="card-heading"><h3 class="dashboard-card-title"><svg class="dashboard-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>Bản đồ vị trí phương tiện (GPS)</h3><a href="/vehicles/">Hồ sơ xe →</a></div>
+                <div class="map" data-gps-map data-endpoint="{% url 'dashboard_vehicle_gps' %}" aria-label="Sơ đồ vị trí tương đối của các phương tiện đang chia sẻ GPS">
+                    <span class="road road-a"></span>
+                    <span class="road road-b"></span>
+                    <span class="road road-c"></span>
+                    <span class="road road-d"></span>
+                    <div class="gps-marker-layer" data-gps-markers></div>
+                    <div class="map-empty-message" data-gps-empty>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                        <strong data-gps-empty-title>Chưa có dữ liệu GPS</strong>
+                        <small data-gps-empty-detail>Vị trí sẽ hiển thị khi tài xế chủ động bật chia sẻ GPS.</small>
+                    </div>
+                    <span class="map-gps-note" data-gps-map-status>Đang tải vị trí GPS…</span>
+                </div>
+                <div class="gps-vehicle-list" data-gps-vehicle-list aria-live="polite"></div>
+                <p class="gps-map-note">Sơ đồ vị trí tương đối; tọa độ mới nhất được lưu nội bộ, không gửi đến dịch vụ bản đồ bên ngoài.</p>
+            </article>
+        </div>
+    </section>
+    <footer class="dashboard-footer">
+        <span>♧ Hệ thống quản lý phương tiện ô tô – Công an tỉnh <i></i> Phiên bản 1.0.0</span>
+        <span class="system-status"><i></i> Trạng thái hệ thống: Hoạt động</span>
+        <span>Thời gian: {{ today_label }}</span>
+    </footer>
+</main>
+<script src="{% static 'js/dashboard-notifications.js' %}"></script>
+<script src="{% static 'js/dashboard-gps.js' %}?v=gps-tracking-2"></script>
+</body>
+</html>

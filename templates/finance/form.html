@@ -1,0 +1,38 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/finance.css' %}">
+</head>
+<body>
+{% include 'includes/sidebar.html' with active_menu='finance' %}
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Quản lý nhiên liệu, chi phí</small></div></div></header>
+    <section class="finance-page">
+        <div class="breadcrumb"><a href="{% url 'finance_list' %}">Quản lý nhiên liệu, chi phí</a><b>›</b>{{ title }}</div>
+        <div class="finance-heading"><div class="finance-title"><span class="title-icon">₫</span><div><h1>{{ title }}</h1><p>Thông tin được kiểm tra và giới hạn theo đơn vị quản lý của bạn</p></div></div></div>
+        <div class="form-card">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+                {% for field in form %}
+                    <div class="form-field{% if field.errors %} has-error{% endif %}">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+                    </div>
+                {% endfor %}
+                <div class="form-actions"><button class="btn primary" type="submit">Lưu thông tin</button><a class="btn" href="{{ cancel_url }}">Hủy</a></div>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

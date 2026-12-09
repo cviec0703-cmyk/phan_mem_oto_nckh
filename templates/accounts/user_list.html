@@ -1,0 +1,116 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản trị người dùng</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/accounts.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link active" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.profile.full_name|default:request.user.get_full_name|default:request.user.username|slice:":1"|upper }}</div><div class="account-name"><strong>{{ request.user.profile.full_name|default:request.user.get_full_name|default:request.user.username }}</strong><small>Quản trị hệ thống</small></div></div></header>
+    <section class="account-page">
+        <div class="breadcrumb"><span>⌂</span> Hệ thống <b>›</b> Quản trị người dùng</div>
+        <div class="account-heading">
+            <div class="account-title"><span class="title-icon">♟</span><div><h1>Quản trị người dùng</h1><p>Quản lý tài khoản, vai trò và phạm vi dữ liệu theo đơn vị</p></div></div>
+            <a class="btn primary" href="/accounts/users/create/">＋ Thêm người dùng</a>
+        </div>
+        {% if messages %}<div class="account-messages">{% for message in messages %}<div class="account-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        <div class="account-kpis">
+            <article><span class="kpi-icon blue">♟</span><div><small>Tổng tài khoản</small><strong>{{ total_users }}</strong></div></article>
+            <article><span class="kpi-icon green">✓</span><div><small>Đang hoạt động</small><strong>{{ active_users }}</strong></div></article>
+            <article><span class="kpi-icon orange">◷</span><div><small>Tạm khóa</small><strong>{{ inactive_users }}</strong></div></article>
+            <article><span class="kpi-icon purple">⚙</span><div><small>Quản trị viên</small><strong>{{ admin_users }}</strong></div></article>
+        </div>
+        <form class="account-filters" method="get">
+            <label>Từ khóa tìm kiếm<input type="text" name="q" value="{{ filters.q }}" maxlength="100" placeholder="Tên, tài khoản, mã cán bộ..."></label>
+            <label>Đơn vị<select name="unit"><option value="">Tất cả đơn vị</option>{% for unit in units %}<option value="{{ unit.id }}" {% if filters.unit.pk == unit.id %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select></label>
+            <label>Vai trò<select name="role"><option value="">Tất cả vai trò</option>{% for role in roles %}<option value="{{ role.id }}" {% if filters.role.pk == role.id %}selected{% endif %}>{{ role.name }}</option>{% endfor %}</select></label>
+            <label>Trạng thái<select name="status"><option value="">Tất cả trạng thái</option><option value="active" {% if filters.status == "active" %}selected{% endif %}>Đang hoạt động</option><option value="inactive" {% if filters.status == "inactive" %}selected{% endif %}>Tạm khóa</option></select></label>
+            <button class="btn primary" type="submit">⌕ Tìm kiếm</button>
+            <a class="btn reset" href="/accounts/users/">↻ Đặt lại</a>
+        </form>
+        {% if filter_form.errors %}<div class="form-error filter-error">Bộ lọc không hợp lệ. Hãy kiểm tra đơn vị, vai trò và trạng thái.</div>{% endif %}
+        <div class="account-layout {% if selected %}has-detail{% endif %}">
+            <div class="user-table-card">
+                <form method="post" action="{% url 'user_bulk_action' %}" id="user-bulk-form">
+                    {% csrf_token %}
+                    <table>
+                    <thead><tr><th><input type="checkbox" id="select-all-users" aria-label="Chọn tất cả trên trang"></th><th>STT</th><th>Họ và tên</th><th>Tên đăng nhập</th><th>Đơn vị</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                    {% for user in users %}
+                        <tr>
+                            <td><input type="checkbox" name="user_ids" value="{{ user.id }}" class="user-row-checkbox" aria-label="Chọn {{ user.username }}"></td>
+                            <td>{{ forloop.counter0|add:users.start_index }}</td>
+                            <td><strong>{{ user.profile.full_name|default:user.username }}</strong><small>{{ user.profile.employee_code|default:"" }}</small></td>
+                            <td>{{ user.username }}</td>
+                            <td>{{ user.profile.unit.name|default:"Chưa phân đơn vị" }}</td>
+                            <td>{% if user.pk in admin_user_ids %}<span class="role-tag">{% if user.is_superuser %}Siêu quản trị{% else %}Quản trị viên{% endif %}</span>{% endif %}{% for group in user.groups.all %}<span class="role-tag">{{ group.name }}</span>{% empty %}{% if user.pk not in admin_user_ids %}<span class="role-tag muted">Chưa phân vai trò</span>{% endif %}{% endfor %}</td>
+                            <td>{% if user.is_active %}<span class="status active"><i></i>Hoạt động</span>{% else %}<span class="status locked"><i></i>Tạm khóa</span>{% endif %}</td>
+                            <td class="actions"><a href="{% querystring selected=user.pk %}" title="Xem">◉</a><a href="{% url 'user_edit' user.id %}" title="Sửa">✎</a></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="8" class="empty-row">Không tìm thấy người dùng phù hợp.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    </table>
+                    <div class="bulk-controls"><label for="bulk-action">Thao tác đã chọn</label><select id="bulk-action" name="action" required><option value="">Chọn thao tác</option><option value="activate">Kích hoạt</option><option value="deactivate">Tạm khóa</option></select><button class="btn" type="submit">Áp dụng</button></div>
+                    <div class="table-footer"><span>Hiển thị {% if users.paginator.count %}{{ users.start_index }}–{{ users.end_index }}{% else %}0{% endif %} / {{ users.paginator.count }} người dùng</span><div class="pagination">{% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">‹</a>{% endif %}{% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="{% querystring page=number %}">{{ number }}</a>{% endif %}{% endfor %}{% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">›</a>{% endif %}</div></div>
+                </form>
+            </div>
+            {% if selected %}
+            <aside class="user-detail">
+                <div class="detail-header"><h2><span>♟</span> Chi tiết người dùng</h2><a href="/accounts/users/">×</a></div>
+                <div class="detail-body">
+                    <div class="avatar-large">{{ selected.profile.full_name|default:selected.username|slice:":1"|upper }}</div>
+                    <h3>{{ selected.profile.full_name|default:selected.username }}</h3>
+                    <p>{{ selected.profile.position|default:"Chưa cập nhật chức vụ" }}</p>
+                    <dl>
+                        <dt>Tài khoản</dt><dd>{{ selected.username }}</dd>
+                        <dt>Mã cán bộ</dt><dd>{{ selected.profile.employee_code|default:"—" }}</dd>
+                        <dt>Đơn vị</dt><dd>{{ selected.profile.unit.name|default:"Chưa phân đơn vị" }}</dd>
+                        <dt>Email</dt><dd>{{ selected.email|default:"—" }}</dd>
+                        <dt>Số điện thoại</dt><dd>{{ selected.profile.phone|default:"—" }}</dd>
+                        <dt>Lần đăng nhập gần nhất</dt><dd>{{ selected.last_login|date:"d/m/Y H:i"|default:"Chưa đăng nhập" }}</dd>
+                    </dl>
+                    <div class="detail-actions"><a class="btn primary" href="{% url 'user_edit' selected.id %}">✎ Chỉnh sửa</a><a class="btn" href="{% url 'system_audit_log' %}?q={{ selected.username|urlencode }}">ⓘ Nhật ký</a></div>
+                </div>
+            </aside>
+            {% endif %}
+        </div>
+    </section>
+</main>
+<script>
+    const selectAllUsers = document.getElementById('select-all-users');
+    if (selectAllUsers) {
+        selectAllUsers.addEventListener('change', function () {
+            document.querySelectorAll('.user-row-checkbox').forEach(function (checkbox) {
+                checkbox.checked = selectAllUsers.checked;
+            });
+        });
+    }
+</script>
+</body>
+</html>

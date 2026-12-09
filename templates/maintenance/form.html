@@ -1,0 +1,39 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ heading }} | Quản lý kỹ thuật</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/maintenance.css' %}">
+</head>
+<body>
+{% include 'includes/sidebar.html' with active_menu='maintenance' %}
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+    <section class="maintenance-page">
+        <div class="breadcrumb"><a href="{% url 'maintenance_list' %}">Quản lý kỹ thuật</a><b>›</b> {{ heading }}</div>
+        {% if messages %}<div class="maintenance-messages">{% for message in messages %}<div class="maintenance-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+        <article class="technical-form-card">
+            <h1>{{ heading }}</h1>
+            <p class="form-intro">Các thay đổi sẽ được ghi nhận vào nhật ký hệ thống.</p>
+            <form method="post">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                {% for field in form %}
+                    <div class="technical-form-field{% if field.widget_type == 'textarea' %} full{% endif %}">
+                        {{ field.label_tag }}{{ field }}
+                        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                    </div>
+                {% endfor %}
+                <div class="technical-form-actions"><button class="btn primary" type="submit">{{ submit_label|default:"Lưu" }}</button><a class="btn" href="{% url 'maintenance_list' %}">Hủy</a></div>
+            </form>
+        </article>
+    </section>
+</main>
+</body>
+</html>

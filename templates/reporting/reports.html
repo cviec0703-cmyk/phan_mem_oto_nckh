@@ -1,0 +1,179 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Thống kê, báo cáo | {{ system_configuration.system_name }}</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/reports.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand">
+        <div class="brand-mark"><span>CA</span></div>
+        <div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div>
+    </div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link active" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar">
+        <h1>Thống kê, báo cáo</h1>
+        <div class="top-actions">
+            <div class="avatar">{{ request.user.username|slice:":1"|upper }}</div>
+            <div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Báo cáo nghiệp vụ</small></div>
+        </div>
+    </header>
+    <section class="content report-content">
+        <div class="report-heading">
+            <div>
+                <h2>Báo cáo quản lý phương tiện</h2>
+                <p>Tổng hợp tình hình phương tiện, điều động, sử dụng và chi phí theo kỳ báo cáo.</p>
+            </div>
+            <span class="period-label">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}</span>
+        </div>
+
+        <form class="report-filters" method="get">
+            <div class="filter-field">
+                <label for="{{ filters_form.start.id_for_label }}">{{ filters_form.start.label }}</label>
+                {{ filters_form.start }}
+                {% for error in filters_form.start.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            <div class="filter-field">
+                <label for="{{ filters_form.end.id_for_label }}">{{ filters_form.end.label }}</label>
+                {{ filters_form.end }}
+                {% for error in filters_form.end.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            <div class="filter-field unit-filter">
+                <label for="{{ filters_form.unit.id_for_label }}">{{ filters_form.unit.label }}</label>
+                {{ filters_form.unit }}
+                {% for error in filters_form.unit.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Lọc báo cáo</button>
+                <button class="button button-export" type="submit" name="export" value="csv">↓ Tổng hợp</button>
+                <button class="button button-export" type="submit" name="export" value="vehicles">↓ Đội xe</button>
+                <button class="button button-export" type="submit" name="export" value="trips">↓ Chuyến đi</button>
+                <button class="button button-export" type="submit" name="export" value="orders">↓ Điều động</button>
+                <button class="button button-export" type="submit" name="export" value="costs">↓ Chi phí</button>
+            </div>
+            {% for error in filters_form.non_field_errors %}<small class="field-error form-error">{{ error }}</small>{% endfor %}
+        </form>
+
+        {% if not filters_form.is_valid %}
+            <div class="report-error">Vui lòng kiểm tra lại khoảng thời gian và đơn vị lọc.</div>
+        {% endif %}
+
+        <div class="report-section-title"><h3>Đội xe hiện tại</h3><span>Số liệu theo trạng thái hiện tại</span></div>
+        <div class="report-kpis">
+            <article class="report-kpi"><span class="kpi-symbol blue-symbol">▰</span><div><small>Tổng phương tiện</small><strong>{{ vehicle_counts.total|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol green-symbol">✓</span><div><small>Sẵn sàng</small><strong>{{ vehicle_counts.ready|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol amber-symbol">↗</span><div><small>Đang sử dụng</small><strong>{{ vehicle_counts.in_use|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol red-symbol">⚙</span><div><small>Đang bảo dưỡng</small><strong>{{ vehicle_counts.maintenance|default:0 }}</strong></div></article>
+        </div>
+        <div class="dispatch-summary">
+            <span>Đã phân công <strong>{{ vehicle_counts.assigned|default:0 }}</strong></span>
+            <span>Tạm dừng <strong>{{ vehicle_counts.paused|default:0 }}</strong></span>
+            <span>Đã thanh lý <strong>{{ vehicle_counts.retired|default:0 }}</strong></span>
+        </div>
+
+        <div class="report-section-title"><h3>Hoạt động trong kỳ</h3><span>{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}</span></div>
+        <div class="report-kpis">
+            <article class="report-kpi"><span class="kpi-symbol blue-symbol">⇄</span><div><small>Tổng chuyến đi</small><strong>{{ trip_counts.total|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol green-symbol">✓</span><div><small>Chuyến hoàn thành</small><strong>{{ trip_counts.completed|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol amber-symbol">◷</span><div><small>Đang thực hiện / quá hạn</small><strong>{{ trip_counts.in_progress|default:0 }} / {{ trip_counts.overdue|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol purple-symbol">▤</span><div><small>Đề nghị điều động</small><strong>{{ order_counts.total|default:0 }}</strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol blue-symbol">↗</span><div><small>Quãng đường ghi nhận</small><strong>{{ trip_counts.distance_km|default:0 }} <small>km</small></strong></div></article>
+        </div>
+        <div class="dispatch-summary">
+            <span>Nháp <strong>{{ order_counts.draft|default:0 }}</strong></span>
+            <span>Chờ duyệt <strong>{{ order_counts.pending|default:0 }}</strong></span>
+            <span>Yêu cầu bổ sung <strong>{{ order_counts.revision|default:0 }}</strong></span>
+            <span>Đã duyệt <strong>{{ order_counts.approved|default:0 }}</strong></span>
+            <span>Đang thực hiện <strong>{{ order_counts.in_use|default:0 }}</strong></span>
+            <span>Chờ bàn giao <strong>{{ order_counts.review|default:0 }}</strong></span>
+            <span>Hoàn thành <strong>{{ order_counts.completed|default:0 }}</strong></span>
+            <span>Từ chối / hủy <strong>{{ order_counts.rejected|default:0 }} / {{ order_counts.cancelled|default:0 }}</strong></span>
+            <span>Chuyến đã hủy <strong>{{ trip_counts.cancelled|default:0 }}</strong></span>
+        </div>
+
+        <div class="report-section-title"><h3>Nhiên liệu và chi phí</h3><span>Không cộng gộp các sổ chi phí để tránh tính trùng</span></div>
+        <div class="report-kpis cost-kpis">
+            <article class="report-kpi"><span class="kpi-symbol blue-symbol">⛽</span><div><small>Nhiên liệu cấp phát</small><strong>{{ fuel_liters|floatformat:1 }} <small>lít</small></strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol green-symbol">₫</span><div><small>Chi phí nhiên liệu</small><strong>{{ fuel_amount|floatformat:0 }} <small>đ</small></strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol amber-symbol">₫</span><div><small>Chi phí khác</small><strong>{{ other_expense_amount|floatformat:0 }} <small>đ</small></strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol purple-symbol">⚒</span><div><small>Bảo dưỡng / sửa chữa</small><strong>{{ maintenance_count }} / {{ repair_count }}</strong><small class="cost-caption">Chi phí: {{ maintenance_amount|floatformat:0 }} đ / {{ repair_amount|floatformat:0 }} đ</small></div></article>
+        </div>
+        <p class="report-note">Chi phí kỹ thuật ghi sổ riêng: {{ technical_amount|floatformat:0 }} đ ({{ technical_cost_count }} khoản). Mục này không cộng vào chi phí bảo dưỡng/sửa chữa vì có thể ghi nhận cùng một nghiệp vụ.</p>
+
+        <div class="report-panels">
+            <article class="report-panel">
+                <div class="panel-heading"><div><h3>Lượt sử dụng theo tháng</h3><p>Thống kê theo ngày bắt đầu chuyến đi</p></div><span class="panel-icon">▥</span></div>
+                {% for month in monthly_trips %}
+                    <div class="bar-row"><span>{{ month.label }}</span><div class="bar-track"><i style="width:{{ month.width }}%"></i></div><strong>{{ month.total }}</strong></div>
+                {% empty %}
+                    <p class="empty-state">Chưa có chuyến đi trong kỳ đã chọn.</p>
+                {% endfor %}
+            </article>
+            <article class="report-panel">
+                <div class="panel-heading"><div><h3>Cơ cấu phương tiện</h3><p>Phân loại trên đội xe hiện tại</p></div><span class="panel-icon">▣</span></div>
+                {% for item in vehicle_type_counts %}
+                    <div class="type-row"><span>{{ item.vehicle_type|default:"Chưa phân loại" }}</span><strong>{{ item.total }}</strong></div>
+                {% empty %}
+                    <p class="empty-state">Chưa có dữ liệu phương tiện.</p>
+                {% endfor %}
+            </article>
+        </div>
+
+        <article class="report-panel unit-report">
+            <div class="panel-heading">
+                <div><h3>Báo cáo tổng hợp theo đơn vị</h3><p>Đội xe là số liệu hiện tại; hoạt động và chi phí áp dụng khoảng ngày đã chọn.</p></div>
+                <span class="panel-icon">▤</span>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr>
+                        <th>Đơn vị</th><th>Phương tiện</th><th>Sẵn sàng</th><th>Phân công</th><th>Đang dùng</th>
+                        <th>Bảo dưỡng</th><th>Chuyến đi</th><th>Hoàn thành</th><th>Đang chạy</th><th>Quá hạn</th>
+                        <th>Đã hủy</th><th>Km</th><th>Chờ duyệt</th><th>Điều động xong</th><th>Nhiên liệu (lít)</th>
+                        <th>Tiền nhiên liệu</th><th>Chi phí khác</th><th>Bảo dưỡng</th><th>Sửa chữa</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for row in unit_rows %}
+                        <tr>
+                            <td><strong>{{ row.unit.name }}</strong><small>{{ row.unit.code }}</small></td>
+                            <td>{{ row.vehicles }}</td><td>{{ row.ready }}</td><td>{{ row.assigned }}</td><td>{{ row.in_use }}</td>
+                            <td>{{ row.maintenance }}</td><td>{{ row.trips }}</td><td>{{ row.completed_trips }}</td>
+                            <td>{{ row.in_progress_trips }}</td><td>{{ row.overdue_trips }}</td><td>{{ row.cancelled_trips }}</td>
+                            <td>{{ row.distance_km }}</td><td>{{ row.pending_orders }}</td><td>{{ row.completed_orders }}</td>
+                            <td>{{ row.fuel_liters|floatformat:1 }}</td><td>{{ row.fuel_amount|floatformat:0 }}</td>
+                            <td>{{ row.other_expenses|floatformat:0 }}</td><td>{{ row.maintenance_cost|floatformat:0 }}</td>
+                            <td>{{ row.repair_cost|floatformat:0 }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td class="table-empty" colspan="19">Không có dữ liệu cho đơn vị được chọn.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</main>
+</body>
+</html>

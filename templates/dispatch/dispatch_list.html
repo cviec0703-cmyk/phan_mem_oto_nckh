@@ -1,0 +1,144 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý phân bổ, điều phối</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link active" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><span class="notification">{{ request.user.profile.notification_count|default:'0' }}</span><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:'Cán bộ quản lý' }}</small></div></div></header>
+    <section class="dispatch-page">
+        <div class="breadcrumb"><span>⌂</span> Tổng quan <b>›</b> Quản lý phân bổ, điều phối</div>
+        <div class="dispatch-heading">
+            <div class="dispatch-title"><span class="title-icon">◉</span><div><h1>Quản lý phân bổ, điều phối</h1><p>Tiếp nhận, điều phối và quản lý lệnh điều động phương tiện</p></div></div>
+            <div class="heading-actions"><a class="btn primary" href="{% url 'dispatch_create' %}">＋ Giao nhiệm vụ tài xế</a><a class="btn support-entry" href="{% url 'inter_unit_support_list' %}">⇄ Hỗ trợ liên đơn vị</a><a class="btn" href="{% url 'dispatch_schedule' %}">▦ Lịch điều xe</a><a class="btn" href="{% url 'dispatch_export' %}{% if filter_query %}?{{ filter_query }}{% endif %}">⇩ Xuất báo cáo</a></div>
+        </div>
+        {% if messages %}<div class="dispatch-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+        <div class="dispatch-kpis">
+            <article><span class="kpi-icon blue">▰</span><div><small>Tổng đề nghị</small><strong>{{ total_orders }}</strong></div></article>
+            <article><span class="kpi-icon green">✓</span><div><small>Đã duyệt</small><strong>{{ approved_count }}</strong></div></article>
+            <article><span class="kpi-icon orange">◷</span><div><small>Đang chờ duyệt</small><strong>{{ pending_count }}</strong></div></article>
+            <article><span class="kpi-icon purple">▦</span><div><small>Đã hoàn thành</small><strong>{{ completed_count }}</strong></div></article>
+        </div>
+        {% if can_review_driver_suggestions %}
+        <section class="driver-suggestions-panel" id="driver-suggestions">
+            <div class="driver-suggestions-heading">
+                <div>
+                    <h2>Đề xuất từ lái xe và báo cáo nhiệm vụ</h2>
+                    <p>Xem lý do theo từng nhiệm vụ và phản hồi trực tiếp tại phân hệ điều phối.</p>
+                </div>
+                <span>{{ driver_suggestion_rows|length }} đề xuất chờ xử lý</span>
+            </div>
+            <div class="driver-suggestions-list">
+                {% for row in driver_suggestion_rows %}
+                    <article class="driver-suggestion-review-card">
+                        <div class="driver-suggestion-review-content">
+                            <div class="driver-suggestion-review-meta">
+                                <span class="dispatch-status status-pending">{{ row.suggestion.get_status_display }}</span>
+                                <span>{{ row.suggestion.get_category_display }}</span>
+                                <span>{{ row.suggestion.created_at|date:"d/m/Y H:i" }}</span>
+                            </div>
+                            <h3>{{ row.suggestion.title }}</h3>
+                            {% if row.suggestion.dispatch_order %}
+                                <small>Liên quan nhiệm vụ: <a href="{% url 'dispatch_detail' row.suggestion.dispatch_order.pk %}?tab=history">{{ row.suggestion.dispatch_order.code }}</a></small>
+                            {% endif %}
+                            <p>{{ row.suggestion.description }}</p>
+                            <small>{{ row.suggestion.driver.full_name }} · {{ row.suggestion.driver.code }} · {{ row.suggestion.driver.unit.name }}</small>
+                        </div>
+                        <form class="driver-suggestion-review-form" method="post" action="{% url 'dispatch_list' %}#driver-suggestions">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="review_driver_suggestion">
+                            <input type="hidden" name="suggestion_id" value="{{ row.suggestion.pk }}">
+                            <label>
+                                {{ row.form.decision.label }}
+                                {{ row.form.decision }}
+                                {% for error in row.form.decision.errors %}<small class="dispatch-field-error">{{ error }}</small>{% endfor %}
+                            </label>
+                            <label>
+                                {{ row.form.response.label }}
+                                {{ row.form.response }}
+                                {% for error in row.form.response.errors %}<small class="dispatch-field-error">{{ error }}</small>{% endfor %}
+                            </label>
+                            {% for error in row.form.non_field_errors %}<small class="dispatch-field-error">{{ error }}</small>{% endfor %}
+                            <button class="btn primary" type="submit">Lưu quyết định</button>
+                        </form>
+                    </article>
+                {% empty %}
+                    <p class="dispatch-muted">Hiện không có đề xuất nào đang chờ xử lý.</p>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+        <form class="filters" method="get">
+            <label>Từ ngày<input type="date" name="start" value="{{ filters.start }}"></label>
+            <label>Đến ngày<input type="date" name="end" value="{{ filters.end }}"></label>
+            <label>Trạng thái<select name="status"><option value="">Tất cả</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label>Đơn vị<select name="unit"><option value="">Tất cả đơn vị</option>{% for unit in units %}<option value="{{ unit.id }}" {% if filters.unit == unit.id|stringformat:"s" %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}</select></label>
+            <label class="search-filter"><input type="text" name="q" value="{{ filters.q }}" placeholder="Tìm mã đề nghị hoặc phương tiện"></label>
+            <button class="btn primary" type="submit">⌕ Tìm kiếm</button>
+            <a class="btn reset" href="/dispatch/">↻ Đặt lại</a>
+        </form>
+        <div class="table-layout">
+            <div class="table-card">
+                <div class="table-title"><strong>Danh sách đề nghị điều động</strong></div>
+                <table>
+                    <thead><tr><th>STT</th><th>Mã đề nghị</th><th>Mục đích sử dụng</th><th>Thời gian</th><th>Phương tiện</th><th>Xác nhận tài xế</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                    {% for row in dispatch_rows %}
+                        {% with order=row.order %}
+                        <tr>
+                            <td>{{ row.index }}</td><td><strong>{{ order.code }}</strong></td><td>{{ order.purpose }}</td>
+                            <td>{{ order.starts_at|date:"d/m/Y" }}<br><small>{{ order.starts_at|date:"H:i" }} - {{ order.ends_at|date:"H:i" }}</small></td>
+                            <td>{{ order.vehicle.plate_number|default:"Chưa phân xe" }}</td>
+                            <td class="driver-assignment-statuses">
+                                {% for driver_assignment in row.driver_assignments %}
+                                    <span class="dispatch-status driver-assignment-{{ driver_assignment.status|lower }}"><i></i>{{ driver_assignment.driver.full_name }} · {{ driver_assignment.get_status_display }}</span>
+                                    {% if driver_assignment.status == 'DECLINED' and driver_assignment.response_note %}<small class="dispatch-driver-decline-reason">Lý do: {{ driver_assignment.response_note }}</small>{% endif %}
+                                {% empty %}<span class="dispatch-muted">Chưa phân công lái xe</span>{% endfor %}
+                            </td>
+                            <td><span class="dispatch-status status-{{ order.status|lower }}"><i></i>{{ order.get_status_display }}</span></td>
+                            <td><a class="view-action" href="{% url 'dispatch_detail' order.id %}" title="Xem chi tiết">◉</a></td>
+                        </tr>
+                        {% endwith %}
+                    {% empty %}
+                        <tr><td colspan="8" class="empty-row">Không có đề nghị điều động phù hợp.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <div class="table-footer"><span>Hiển thị {{ orders.start_index }}–{{ orders.end_index }} / {{ orders.paginator.count }} kết quả</span>
+                    <div class="pagination">
+                        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">‹</a>{% endif %}
+                        {% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="?page={{ number }}{% if filter_query %}&{{ filter_query }}{% endif %}">{{ number }}</a>{% endif %}{% endfor %}
+                        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">›</a>{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+</body>
+</html>

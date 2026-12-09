@@ -1,0 +1,86 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nhật ký hệ thống</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'css/accounts.css' %}">
+    <link rel="stylesheet" href="{% static 'css/system-settings.css' %}">
+    <link rel="stylesheet" href="{% static 'css/audit-log.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+    <nav>
+        <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a>
+        <div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+        <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+        <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+        <a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+        <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+        <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+        <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+        <div class="nav-title">HỆ THỐNG</div>
+        <a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a>
+        <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
+        <a class="nav-link active" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
+    </nav>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+    <header class="topbar"><div class="top-actions"><div class="avatar">A</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Quản trị hệ thống</small></div></div></header>
+    <section class="account-page audit-page">
+        <div class="breadcrumb"><span>⌂</span> Hệ thống <b>›</b> Nhật ký hệ thống</div>
+        <div class="account-heading">
+            <div class="account-title"><span class="title-icon">ⓘ</span><div><h1>Nhật ký hệ thống</h1><p>Theo dõi lịch sử thao tác và thay đổi dữ liệu của người dùng</p></div></div>
+            <a class="btn" href="?">↻ Làm mới</a>
+        </div>
+        <div class="audit-kpis">
+            <article><span class="kpi-icon blue">▤</span><div><small>Tổng sự kiện</small><strong>{{ total_logs }}</strong></div></article>
+            <article><span class="kpi-icon purple">◷</span><div><small>Hoạt động hôm nay</small><strong>{{ today_logs }}</strong></div></article>
+            <article><span class="kpi-icon green">＋</span><div><small>Bản ghi tạo mới</small><strong>{{ create_logs }}</strong></div></article>
+            <article><span class="kpi-icon orange">✎</span><div><small>Bản ghi cập nhật</small><strong>{{ update_logs }}</strong></div></article>
+        </div>
+        <form class="audit-filters" method="get">
+            <label>Tìm kiếm<input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Người dùng, nội dung, đối tượng..."></label>
+            <label>Từ ngày{{ form.start }}</label>
+            <label>Đến ngày{{ form.end }}</label>
+            <label>Phân hệ{{ form.app }}</label>
+            <label>Thao tác{{ form.action }}</label>
+            <label>Người thực hiện{{ form.actor }}</label>
+            <button type="submit" class="btn primary">⌕ Lọc nhật ký</button>
+            <a class="btn reset" href="/accounts/users/audit-log/">Đặt lại</a>
+            {% if form.errors %}<div class="audit-errors">{{ form.errors }}</div>{% endif %}
+        </form>
+        <div class="audit-card">
+            <div class="audit-card-heading"><div><strong>Lịch sử hoạt động</strong><small>Các thay đổi được ghi nhận tự động khi người dùng thao tác</small></div><span class="readonly-badge">Chỉ xem · Không thể chỉnh sửa</span></div>
+            <div class="audit-table-wrap">
+                <table class="audit-table">
+                    <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Phân hệ</th><th>Thao tác</th><th>Đối tượng / Nội dung</th><th>Địa chỉ IP</th></tr></thead>
+                    <tbody>
+                    {% for log in logs %}
+                        <tr>
+                            <td><strong>{{ log.created_at|date:"d/m/Y" }}</strong><small>{{ log.created_at|date:"H:i:s" }}</small></td>
+                            <td><span class="actor-cell"><i>{% if log.actor %}{{ log.actor.username|slice:":1"|upper }}{% else %}?{% endif %}</i><span>{% if log.actor %}<strong>{{ log.actor.get_full_name|default:log.actor.username }}</strong><small>{{ log.actor.username }}</small>{% else %}<strong>Tài khoản đã xóa</strong><small>Không còn tài khoản</small>{% endif %}</span></span></td>
+                            <td><span class="module-tag module-{{ log.app_label }}">{{ log.get_app_label_display }}</span></td>
+                            <td><span class="action-tag action-{{ log.action|lower }}"><i></i>{{ log.get_action_display }}</span></td>
+                            <td><strong>{{ log.object_repr }}</strong><small>{{ log.description }}</small></td>
+                            <td>{{ log.ip_address|default:"—" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="audit-empty"><span>▤</span><strong>Chưa có nhật ký hoạt động</strong><small>Các thao tác thay đổi dữ liệu sẽ được lưu tại đây.</small></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-footer"><span>Hiển thị {{ logs.start_index }}–{{ logs.end_index }} / {{ logs.paginator.count }} sự kiện</span><div class="pagination">{% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">‹</a>{% endif %}{% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="{% querystring page=number %}">{{ number }}</a>{% endif %}{% endfor %}{% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">›</a>{% endif %}</div></div>
+        </div>
+        <div class="audit-note"><span>🔒</span><p>Nhật ký được ghi tự động và chỉ dành cho tra cứu. Không lưu nội dung mật khẩu hoặc dữ liệu biểu mẫu nhạy cảm.</p></div>
+    </section>
+</main>
+</body>
+</html>

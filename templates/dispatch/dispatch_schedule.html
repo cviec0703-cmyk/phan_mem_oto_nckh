@@ -1,0 +1,31 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lịch điều xe</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+    <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+</head>
+<body>
+{% include 'includes/sidebar.html' with active_menu='dispatch' %}
+<main class="dispatch-detail-page">
+    <div class="breadcrumb"><a href="{% url 'dispatch_list' %}">Quản lý phân bổ, điều phối</a><b>›</b>Lịch điều xe</div>
+    <section class="dispatch-detail-card">
+        <div class="dispatch-detail-heading"><div><h1>Lịch điều xe</h1><p>Lịch dự kiến, chuyến đang thực hiện và các đề nghị chờ bàn giao.</p></div><div class="heading-actions"><a class="btn" href="{% url 'dispatch_list' %}">← Danh sách</a><a class="btn primary" href="{% url 'dispatch_create' %}">＋ Tạo đề nghị</a></div></div>
+        <form class="schedule-filter" method="get"><label>Từ ngày<input type="date" name="start" value="{{ request.GET.start }}"></label><button class="btn primary" type="submit">Lọc lịch</button></form>
+        <div class="dispatch-record-list">
+        {% for order in orders %}
+            <article class="schedule-item">
+                <time>{{ order.starts_at|date:"d/m/Y" }}<strong>{{ order.starts_at|date:"H:i" }}</strong></time>
+                <div><a href="{% url 'dispatch_detail' order.id %}"><strong>{{ order.code }} · {{ order.purpose }}</strong></a><small>{{ order.unit.name }} · {{ order.vehicle.plate_number|default:"Chưa phân xe" }} · Kết thúc {{ order.ends_at|date:"d/m/Y H:i" }}</small></div>
+                <span class="dispatch-status status-{{ order.status|lower }}"><i></i>{{ order.get_status_display }}</span>
+            </article>
+        {% empty %}<p class="dispatch-muted">Không có lịch điều xe trong phạm vi truy cập.</p>{% endfor %}
+        </div>
+    </section>
+</main>
+</body>
+</html>
