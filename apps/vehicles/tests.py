@@ -581,3 +581,60 @@ class VehicleWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'biển số bị trùng')
         self.assertFalse(Vehicle.objects.filter(code='PT-000003').exists())
+
+
+class VehicleAccessControlTests(TestCase):
+    """Kiểm thử hồi quy D-01, D-05 theo mục 5.4 của báo cáo kiểm thử."""
+
+    def setUp(self):
+        self.unit = Unit.objects.create(code='DV-T01', name='Đơn vị thử nghiệm')
+        user_model = get_user_model()
+        self.admin = user_model.objects.create_superuser(
+            username='vehicle-ac-admin', password='Test123!'
+        )
+        self.driver_user = user_model.objects.create_user(
+            username='vehicle-driver', password='Test123!'
+        )
+        UserProfile.objects.create(user=self.driver_user, unit=self.unit)
+        self.client.force_login(self.driver_user)
+
+    def test_anonymous_access_to_vehicle_list_is_redirected(self):
+        """D-01: GET /vehicles/ khi ẩn danh phải trả 302 tới trang đăng nhập."""
+        self.client.logout()
+        response = self.client.get(reverse('vehicle_list'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/admin/login/', response.url)
+
+    def test_anonymous_access_to_vehicle_detail_is_redirected(self):
+        """D-01: GET /vehicles/<id>/ khi ẩn danh phải trả 302."""
+        self.client.logout()
+        vehicle = Vehicle.objects.create(
+            code='PT-AC-001', plate_number='BCA-AC-001', vehicle_type='Xe con',
+            unit=self.unit, status=Vehicle.Status.READY,
+        )
+        response = self.client.get(reverse('vehicle_detail', args=[vehicle.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/admin/login/', response.url)
+
+    def test_driver_cannot_create_vehicle(self):
+        """D-05: Tài khoản lái xe gọi GET /vehicles/add/ phải trả 403."""
+        response = self.client.get(reverse('vehicle_create'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_driver_cannot_edit_vehicle(self):
+        """D-05: Tài khoản lái xe gọi GET /vehicles/<id>/edit/ phải trả 403."""
+        vehicle = Vehicle.objects.create(
+            code='PT-AC-002', plate_number='BCA-AC-002', vehicle_type='Xe con',
+            unit=self.unit, status=Vehicle.Status.READY,
+        )
+        response = self.client.get(reverse('vehicle_edit', args=[vehicle.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_driver_cannot_delete_vehicle(self):
+        """D-05: Tài khoản lái xe gọi POST /vehicles/<id>/delete/ phải trả 403."""
+        vehicle = Vehicle.objects.create(
+            code='PT-AC-003', plate_number='BCA-AC-003', vehicle_type='Xe con',
+            unit=self.unit, status=Vehicle.Status.READY,
+        )
+        response = self.client.post(reverse('vehicle_delete', args=[vehicle.pk]))
+        self.assertEqual(response.status_code, 403)

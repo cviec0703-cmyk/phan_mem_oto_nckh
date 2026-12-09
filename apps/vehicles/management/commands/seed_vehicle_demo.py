@@ -7,6 +7,7 @@ from django.core.files import File
 from django.db import IntegrityError, transaction
 
 from apps.accounts.models import Unit
+from apps.dispatch.models import DispatchOrder, DispatchApproval
 from apps.maintenance.models import InspectionRecord, TechnicalAssessment
 from apps.vehicles.models import Vehicle, VehicleDocument, VehicleHistory
 
@@ -121,11 +122,89 @@ def _populate_camry_demo_profile(vehicle):
 class Command(BaseCommand):
     help = 'Create sample vehicles and a complete Toyota Camry demo profile.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--reset',
+            action='store_true',
+            help='Xóa toàn bộ dữ liệu mẫu trước khi tạo lại (dùng cho kiểm thử nhất quán D-09).',
+        )
+        parser.add_argument(
+            '--check',
+            action='store_true',
+            help='Chỉ kiểm tra tính nhất quán dữ liệu mẫu mà không thay đổi.',
+        )
+
+    def _validate_consistency(self):
+        """Kiểm tra tính nhất quán dữ liệu mẫu theo khuyến nghị D-09."""
+        errors = []
+
+        # Mọi đơn đã duyệt phải có xe và bản ghi duyệt
+        approved_orders = DispatchOrder.objects.filter(
+            status=DispatchOrder.Status.APPROVED
+        )
+        for order in approved_orders:
+            if not order.vehicle_id:
+                errors.append(
+                    f'Đơn {order.code} đã duyệt nhưng chưa gán phương tiện.'
+                )
+            if not order.approvals.exists():
+                errors.append(
+                    f'Đơn {order.code} đã duyệt nhưng chưa có bản ghi phê duyệt.'
+                )
+
+        # Mọi đánh giá kỹ thuật phải có người đánh giá
+        assessments = TechnicalAssessment.objects.filter(assessed_by__isnull=True)
+        for assessment in assessments:
+            errors.append(
+                f'Đánh giá #{assessment.pk} (xe {assessment.vehicle.plate_number}) '
+                f'không có người đánh giá.'
+            )
+
+        # Dữ liệu mẫu phải trải trên ít nhất 02 đơn vị
+        units_with_vehicles = Unit.objects.filter(
+            vehicles__isnull=False
+        ).distinct().count()
+        if units_with_vehicles < 2:
+            errors.append(
+                f'Dữ liệu mẫu chỉ có {units_with_vehicles} đơn vị sở hữu phương tiện, '
+                f'cần ít nhất 02 đơn vị để kiểm chứng lọc theo đơn vị.'
+            )
+
+        return errors
+
     def handle(self, *args, **options):
+        reset = options.get('reset', False)
+        check_only = options.get('check', False)
+
+        if check_only:
+            errors = self._validate_consistency()
+            if errors:
+                self.stdout.write(self.style.ERROR('Kiểm tra nhất quán thất bại:'))
+                for error in errors:
+                    self.stdout.write(self.style.ERROR(f'  - {error}'))
+                raise CommandError('Dữ liệu mẫu không nhất quán.')
+            self.stdout.write(self.style.SUCCESS(
+                'Dữ liệu mẫu đã qua kiểm tra tính nhất quán.'
+            ))
+            return
+
         created_units = 0
         created_vehicles = 0
 
         with transaction.atomic():
+            if reset:
+                # Xóa dữ liệu demo cũ để tạo lại sạch (dùng cho kiểm thử D-09)
+                Vehicle.objects.filter(code__startswith='DEMO-PT-').delete()
+                Unit.objects.filter(code__startswith='DV-DEMO-').delete()
+                DispatchOrder.objects.filter(code__startswith='LD-DEMO-').delete()
+                DispatchApproval.objects.filter(
+                    order__code__startswith='LD-DEMO-'
+                ).delete()
+                TechnicalAssessment.objects.filter(
+                    note__icontains='lệnh seed_vehicle_demo tạo'
+                ).delete()
+                self.stdout.write('Đã xóa dữ liệu demo cũ.')
+
             parent_unit, _ = Unit.objects.get_or_create(
                 code='DV-001',
                 defaults={'name': 'Công an Tỉnh'},
@@ -176,6 +255,19 @@ class Command(BaseCommand):
                 created_vehicles += int(vehicle_created)
                 if index == 1:
                     _populate_camry_demo_profile(vehicle)
+
+        # Kiểm tra tính nhất quán sau khi tạo
+        errors = self._validate_consistency()
+        if errors:
+            self.stdout.write(self.style.WARNING(
+                'Dữ liệu đã tạo nhưng phát hiện vấn đề nhất quán:'
+            ))
+            for error in errors:
+                self.stdout.write(self.style.WARNING(f'  - {error}'))
+        else:
+            self.stdout.write(self.style.SUCCESS(
+                'Dữ liệu mẫu đã qua kiểm tra tính nhất quán.'
+            ))
 
         self.stdout.write(self.style.SUCCESS(
             f'Created {created_vehicles} sample vehicles and {created_units} sample units '

@@ -738,3 +738,23 @@ class ReportsTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn('/admin/login/', response['Location'])
+
+
+class FinanceAccessControlTests(TestCase):
+    """Kiểm thử hồi quy D-04 theo mục 5.4 của báo cáo kiểm thử."""
+
+    def setUp(self):
+        self.unit = Unit.objects.create(code='FIN-T01', name='Đơn vị tài chính')
+
+    def test_anonymous_access_to_finance_is_redirected_to_admin_login(self):
+        """D-04: Ẩn danh truy cập /finance/ phải trả 302 tới /admin/login/?next=..."""
+        response = self.client.get(reverse('finance_list'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/admin/login/', response.url)
+        self.assertIn('next=/finance/', response.url)
+
+    def test_anonymous_access_to_finance_export_is_redirected(self):
+        """D-04: Ẩn danh truy cập /finance/export/ phải trả 302 tới trang đăng nhập."""
+        response = self.client.get(reverse('finance_export'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/admin/login/', response.url)

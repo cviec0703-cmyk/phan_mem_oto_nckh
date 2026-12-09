@@ -444,3 +444,22 @@ class UserAdministrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['logs'].number, 2)
         self.assertContains(response, 'q=target-entry&amp;app=accounts&amp;page=1')
+
+
+class LogoutAccessControlTests(TestCase):
+    """Kiểm thử hồi quy D-03 theo mục 5.4 của báo cáo kiểm thử."""
+
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            'logout-admin', 'logout@example.local', 'Test123!'
+        )
+        self.client.force_login(self.admin)
+
+    def test_logout_via_get_returns_405_and_session_remains(self):
+        """D-03: GET /admin/logout/ phải trả 405 Method Not Allowed và không kết thúc phiên."""
+        response = self.client.get('/admin/logout/')
+        self.assertEqual(response.status_code, 405)
+
+        # Phiên vẫn còn hiệu lực: truy cập trang yêu cầu đăng nhập vẫn thành công
+        response = self.client.get(reverse('user_list'))
+        self.assertEqual(response.status_code, 200)
