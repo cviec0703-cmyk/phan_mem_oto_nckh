@@ -426,7 +426,86 @@ def driver_portal(request):
             messages.success(request, 'Đã gửi sự cố đến bộ phận kỹ thuật.')
             return redirect('driver_portal')
 
-        return HttpResponse('Thao tác không hợp lệ.', status=400)
+        if action == 'finish':
+            latest_fuel = FuelAllocation.objects.filter(trip=trip).order_by('-issued_at', '-pk').first()
+            minimum_km = max(
+                trip.km_before or 0,
+                trip.vehicle.current_km,
+                latest_fuel.km if latest_fuel else 0,
+            )
+            km_after = request.POST.get('km_after', '').strip()
+            return_condition = request.POST.get('return_condition', '').strip()
+            return_status = request.POST.get('return_status', '').strip()
+
+            if not km_after or not km_after.isdigit():
+                messages.error(request, 'Vui lòng nhập số km kết thúc hợp lệ.')
+                return redirect('driver_portal')
+            km_after = int(km_after)
+            if km_after < minimum_km:
+                messages.error(
+                    request,
+                    'Số km kết thúc không thể thấp hơn số km khi nhận xe hoặc lần tiếp nhiên liệu gần nhất.'
+                )
+                return redirect('driver_portal')
+            if not return_condition:
+                messages.error(request, 'Vui lòng mô tả tình trạng xe khi bàn giao.')
+                return redirect('driver_portal')
+            valid_statuses = {value for value, _label in VehicleTrip.ReturnStatus.choices}
+            if return_status not in valid_statuses:
+                messages.error(request, 'Trạng thái phương tiện không hợp lệ.')
+                return redirect('driver_portal')
+
+            with transaction.atomic():
+                trip = get_object_or_404(
+                    _assigned_trips(driver).select_for_update().filter(
+                        status__in=(VehicleTrip.Status.IN_PROGRESS, VehicleTrip.Status.OVERDUE),
+                    ),
+                    pk=trip.pk,
+                )
+                trip.km_after = km_after
+                trip.distance_km = km_after - (trip.km_before or 0)
+                trip.return_condition = return_condition
+                trip.return_status = return_status
+                trip.ends_at = timezone.now()
+                trip.status = VehicleTrip.Status.COMPLETED
+                trip.save(update_fields=[
+                    'km_after', 'distance_km', 'return_condition', 'return_status',
+                    'ends_at', 'status', 'updated_at',
+                ])
+                vehicle = trip.vehicle
+                vehicle.current_km = km_after
+                vehicle.status = return_status
+                vehicle.save(update_fields=['current_km', 'status', 'updated_at'])
+                order = trip.dispatch_order
+                if order:
+                    order.status = DispatchOrder.Status.COMPLETED
+                    order.save(update_fields=['status', 'updated_at'])
+                    DispatchHistory.objects.create(
+                        order=order,
+                        action='Tài xế cập nhật hoàn thành tại cổng lái xe',
+                        performed_by=request.user,
+                        detail=(
+                            f'Số km cuối: {km_after}; tình trạng xe: '
+                            f'{dict(VehicleTrip.ReturnStatus.choices)[return_status]}. '
+                            f'Chờ quản trị viên xác nhận bàn giao.'
+                        ),
+                    )
+                TripLog.objects.create(
+                    trip=trip,
+                    action='Tài xế cập nhật hoàn thành tại cổng lái xe',
+                    detail=(
+                        f'Số km cuối: {km_after}; quãng đường: {trip.distance_km} km; '
+                        f'tình trạng xe: {return_status}; {return_condition}'
+                    ),
+                    performed_by=request.user,
+                )
+            messages.success(
+                request,
+                'Đã gửi cập nhật hoàn thành chuyến. Số liệu sẽ được quản trị viên xác nhận bàn giao.'
+            )
+            return redirect('driver_portal')
+
+        return HttpResponse('Thao tác không hợp lệ.', status=400)
 
     return _render_driver_portal(request, driver)
 

@@ -330,10 +330,10 @@
                         {% if card.trip.dispatch_order_id %}
                             <details class="driver-details" data-driver-panel="finish">
                                 <summary>Gửi cập nhật hoàn thành chuyến</summary>
-                                <form class="driver-form" method="post" action="{% url 'dispatch_detail' card.trip.dispatch_order_id %}" data-offline-form data-driver-form-id="finish-{{ card.trip.pk }}" data-draft-title="Kết thúc chuyến {{ card.trip.code }}">
+                                <form class="driver-form" method="post" action="{% url 'driver_portal' %}" data-offline-form data-driver-form-id="finish-{{ card.trip.pk }}" data-draft-title="Kết thúc chuyến {{ card.trip.code }}">
                                     {% csrf_token %}
                                     <input type="hidden" name="action" value="finish">
-                                    <input type="hidden" name="from_driver_app" value="1">
+                                    <input type="hidden" name="trip_id" value="{{ card.trip.pk }}">
                                     <label for="km-end-{{ card.trip.pk }}">Số km khi kết thúc</label>
                                     <input class="driver-control" id="km-end-{{ card.trip.pk }}" name="km_after" type="number" min="{{ card.minimum_km }}" value="{{ card.minimum_km }}" inputmode="numeric" required>
                                     <label for="condition-{{ card.trip.pk }}">Tình trạng khi bàn giao</label>
