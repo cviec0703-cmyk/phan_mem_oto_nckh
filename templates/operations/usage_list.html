@@ -34,7 +34,11 @@
         <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Quản lý sử dụng</div>
         <div class="usage-heading">
             <div class="usage-title"><span class="title-icon">▰</span><div><h1>Quản lý sử dụng</h1><p>Theo dõi quá trình khai thác, sử dụng phương tiện ô tô</p></div></div>
-            <a class="btn primary usage-export" href="{% url 'usage_export' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">⇩ Xuất báo cáo</a>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a class="btn" href="{% url 'attachment_review_queue' %}">🧾 Duyệt chứng từ</a>
+                <a class="btn" href="{% url 'gps_monitor' %}">◉ Giám sát GPS</a>
+                <a class="btn primary usage-export" href="{% url 'usage_export' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">⇩ Xuất báo cáo</a>
+            </div>
         </div>
         {% if messages %}<div class="usage-messages">{% for message in messages %}<div class="usage-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
         <div class="usage-kpis">

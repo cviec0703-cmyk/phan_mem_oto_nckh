@@ -3,6 +3,7 @@ from decimal import Decimal
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, DecimalField, F, OuterRef, Q, Subquery, Sum
 from django.http import HttpResponse, JsonResponse
@@ -392,7 +393,7 @@ def dashboard(request):
 @never_cache
 def dashboard_driver_suggestion_notifications(request):
     if not request.user.is_authenticated:
-        return JsonResponse({'detail': 'Vui lòng đăng nhập để xem vị trí GPS.'}, status=401)
+        return JsonResponse({'detail': 'Vui lòng đăng nhập.'}, status=401)
     if not _can_review_driver_suggestions(request.user):
         return JsonResponse({'detail': 'Permission denied.'}, status=403)
 
@@ -400,6 +401,7 @@ def dashboard_driver_suggestion_notifications(request):
     items = [
         {
             'id': suggestion.pk,
+            'kind': 'suggestion',
             'title': f'Đề xuất từ lái xe {suggestion.driver.full_name}: {suggestion.title}',
             'detail': (
                 f'{suggestion.get_category_display()} · '
@@ -409,7 +411,50 @@ def dashboard_driver_suggestion_notifications(request):
         }
         for suggestion in suggestions[:10]
     ]
-    return JsonResponse({'count': suggestions.count(), 'items': items})
+
+    # Actionable admin notifications (medium priority: notification center)
+    try:
+        from apps.operations.models import UsageAttachment
+        pending_attachments = UsageAttachment.objects.filter(review_status='PENDING').count()
+        if pending_attachments:
+            items.insert(0, {
+                'id': 'pending-attachments',
+                'kind': 'admin',
+                'title': f'Chứng từ chờ duyệt: {pending_attachments}',
+                'detail': 'Có chứng từ tài xế nộp cần quản lý/tài chính duyệt.',
+                'url': '/operations/attachments/review/?status=PENDING',
+            })
+    except Exception:
+        pass
+
+    try:
+        handover_pending = DispatchOrder.objects.filter(status=DispatchOrder.Status.REVIEW).count()
+        if handover_pending:
+            items.insert(0, {
+                'id': 'handover-pending',
+                'kind': 'admin',
+                'title': f'Chuyến chờ xác nhận bàn giao: {handover_pending}',
+                'detail': 'Đơn điều động đã có tài xế hoàn thành, cần admin xác nhận bàn giao.',
+                'url': f'{reverse("dispatch_list")}?status=REVIEW',
+            })
+    except Exception:
+        pass
+
+    try:
+        due_alerts = TechnicalAlert.objects.filter(is_resolved=False).count()
+        if due_alerts:
+            items.append({
+                'id': 'technical-alerts',
+                'kind': 'admin',
+                'title': f'Cảnh báo kỹ thuật chưa xử lý: {due_alerts}',
+                'detail': 'Kiểm tra đăng kiểm/bảo dưỡng/sự cố cần xử lý.',
+                'url': '/maintenance/?tab=alerts',
+            })
+    except Exception:
+        pass
+
+    total = suggestions.count() + len([i for i in items if i.get('kind') == 'admin'])
+    return JsonResponse({'count': total, 'items': items})
 
 
 @require_GET
@@ -498,6 +543,30 @@ def _csv_response(filename, headers):
     return response, writer
 
 
+def _xlsx_response(filename, headers, rows):
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Bao cao'
+    ws.append(headers)
+    for row in rows:
+        ws.append(list(row))
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    wb.save(response)
+    return response
+
+
+def _export_rows(request, base_name, headers, rows):
+    fmt = (request.GET.get('export_format') or 'csv').lower()
+    if fmt == 'xlsx':
+        return _xlsx_response(base_name + '.xlsx', headers, rows)
+    response, writer = _csv_response(base_name + '.csv', headers)
+    for row in rows:
+        writer.writerow(row)
+    return response
+
+
 def _local_datetime(value):
     return timezone.localtime(value).strftime('%d/%m/%Y %H:%M') if value else ''
 
@@ -578,13 +647,95 @@ def reports(request):
         report_units = report_units.filter(pk=selected_unit.pk)
 
     export_type = request.GET.get('export')
+    export_format = (request.GET.get('export_format') or 'csv').lower()
+
+    if valid and export_type == 'summary_pdf':
+        # simple PDF summary
+        try:
+            from weasyprint import HTML
+            html = f'''<html><head><meta charset="utf-8"><style>
+            body{{font-family:DejaVu Sans, Arial, sans-serif;font-size:12px;}}
+            h1{{font-size:20px;color:#163b63}} table{{width:100%;border-collapse:collapse;margin-top:10px}}
+            th,td{{border:1px solid #ccc;padding:6px;text-align:left}} th{{background:#f2f6fa}}
+            </style></head><body>
+            <h1>Báo cáo tổng hợp quản lý phương tiện</h1>
+            <p>Thời gian: {start.strftime('%d/%m/%Y')} - {end.strftime('%d/%m/%Y')}</p>
+            <table>
+              <tr><th>Chỉ tiêu</th><th>Giá trị</th></tr>
+              <tr><td>Tổng phương tiện</td><td>{vehicles.count()}</td></tr>
+              <tr><td>Tổng chuyến</td><td>{trips.count()}</td></tr>
+              <tr><td>Chuyến hoàn thành</td><td>{trips.filter(status='COMPLETED').count()}</td></tr>
+              <tr><td>Tổng km</td><td>{sum((t.distance_km or 0) for t in trips)}</td></tr>
+              <tr><td>Tổng lít nhiên liệu</td><td>{sum((a.liters for a in allocations), 0)}</td></tr>
+              <tr><td>Số bản ghi sửa chữa</td><td>{repair_records.count()}</td></tr>
+              <tr><td>Số bản ghi bảo dưỡng</td><td>{maintenance_records.count()}</td></tr>
+            </table>
+            <p style="margin-top:20px;color:#666;">Xuất từ Phần mềm Quản lý Phương tiện Ô tô - NCKH.</p>
+            </body></html>'''
+            pdf = HTML(string=html).write_pdf()
+            resp = HttpResponse(pdf, content_type='application/pdf')
+            resp['Content-Disposition'] = 'attachment; filename="bao-cao-tong-hop.pdf"'
+            return resp
+        except Exception as e:
+            messages.error(request, f'Không xuất được PDF: {e}')
+
+
+    if valid and export_type == 'fuel':
+        rows = []
+        for a in allocations.select_related('unit','vehicle','trip').order_by('-issued_at','-pk'):
+            rows.append([
+                _csv_value(a.code), _csv_value(a.unit.name), _csv_value(a.vehicle.plate_number),
+                _csv_value(a.trip.code if a.trip_id else ''), a.issued_at.strftime('%d/%m/%Y'),
+                a.km, a.liters, a.unit_price, a.liters * a.unit_price, _csv_value(a.document_number),
+            ])
+        return _export_rows(request, 'bao-cao-nhien-lieu', ['Mã cấp phát','Đơn vị','Biển số','Chuyến','Ngày','Km','Lít','Đơn giá','Thành tiền','Chứng từ'], rows)
+
+    if valid and export_type == 'repairs':
+        rows = []
+        for r in repair_records.select_related('vehicle','vehicle__unit','request').order_by('-started_at','-pk'):
+            rows.append([
+                _csv_value(r.vehicle.plate_number), _csv_value(r.vehicle.unit.name),
+                r.started_at.strftime('%d/%m/%Y') if r.started_at else '',
+                r.completed_at.strftime('%d/%m/%Y') if r.completed_at else '',
+                _csv_value(r.description), r.cost,
+                _csv_value(r.request.get_status_display() if r.request_id else ''),
+            ])
+        return _export_rows(request, 'bao-cao-sua-chua', ['Biển số','Đơn vị','Ngày bắt đầu','Ngày hoàn tất','Nội dung','Chi phí','Trạng thái yêu cầu'], rows)
+
+    if valid and export_type == 'maintenance':
+        rows = []
+        for m in maintenance_records.select_related('vehicle','vehicle__unit').order_by('-performed_at','-pk'):
+            rows.append([
+                _csv_value(m.vehicle.plate_number), _csv_value(m.vehicle.unit.name),
+                m.performed_at.strftime('%d/%m/%Y') if m.performed_at else '',
+                m.km_at_service, _csv_value(m.content), _csv_value(m.service_unit), m.cost,
+            ])
+        return _export_rows(request, 'bao-cao-bao-duong', ['Biển số','Đơn vị','Ngày thực hiện','Km','Nội dung','Đơn vị thực hiện','Chi phí'], rows)
+
+    if valid and export_type == 'driver_performance':
+        # aggregate per driver
+        from apps.dispatch.models import Driver
+        drivers = Driver.objects.filter(is_active=True)
+        if scoped_unit_id:
+            drivers = drivers.filter(unit_id=scoped_unit_id)
+        rows = []
+        for d in drivers.select_related('unit'):
+            d_trips = trips.filter(driver=d)
+            total = d_trips.count()
+            completed = d_trips.filter(status='COMPLETED').count()
+            km = sum((t.distance_km or 0) for t in d_trips)
+            fuel = sum((a.liters for a in allocations.filter(trip__driver=d)), 0)
+            rows.append([
+                _csv_value(d.code), _csv_value(d.full_name), _csv_value(d.unit.name if d.unit_id else ''),
+                total, completed, km, fuel,
+            ])
+        return _export_rows(request, 'bao-cao-hieu-suat-tai-xe', ['Mã lái xe','Họ tên','Đơn vị','Số chuyến','Hoàn thành','Tổng km','Tổng lít nhiên liệu'], rows)
+
     if valid and export_type == 'vehicles':
-        response, writer = _csv_response(
-            'bao-cao-doi-xe.csv',
-            ['Đơn vị', 'Mã phương tiện', 'Biển số', 'Loại xe', 'Trạng thái', 'Năm sản xuất', 'Số km hiện tại'],
-        )
+        headers = ['Đơn vị', 'Mã phương tiện', 'Biển số', 'Loại xe', 'Trạng thái', 'Năm sản xuất', 'Số km hiện tại']
+        rows = []
         for vehicle in vehicles.select_related('unit').order_by('unit__code', 'code'):
-            writer.writerow([
+            rows.append([
                 _csv_value(vehicle.unit.name),
                 _csv_value(vehicle.code),
                 _csv_value(vehicle.plate_number),
@@ -593,15 +744,12 @@ def reports(request):
                 vehicle.manufacture_year or '',
                 vehicle.current_km,
             ])
-        return response
+        return _export_rows(request, 'bao-cao-doi-xe', headers, rows)
     if valid and export_type == 'trips':
-        response, writer = _csv_response(
-            'bao-cao-chuyen-di.csv',
-            ['Mã chuyến', 'Đơn vị', 'Biển số', 'Lái xe', 'Mục đích', 'Bắt đầu', 'Kết thúc',
-             'Quãng đường (km)', 'Trạng thái chuyến', 'Tình trạng bàn giao'],
-        )
+        headers = ['Mã chuyến', 'Đơn vị', 'Biển số', 'Lái xe', 'Mục đích', 'Bắt đầu', 'Kết thúc', 'Quãng đường (km)', 'Trạng thái chuyến', 'Tình trạng bàn giao']
+        rows = []
         for trip in trips.select_related('unit', 'vehicle', 'driver').order_by('starts_at', 'pk'):
-            writer.writerow([
+            rows.append([
                 _csv_value(trip.code),
                 _csv_value(trip.unit.name),
                 _csv_value(trip.vehicle.plate_number),
@@ -613,15 +761,12 @@ def reports(request):
                 trip.get_status_display(),
                 trip.get_return_status_display(),
             ])
-        return response
+        return _export_rows(request, 'bao-cao-chuyen-di', headers, rows)
     if valid and export_type == 'orders':
-        response, writer = _csv_response(
-            'bao-cao-dieu-dong.csv',
-            ['Mã đề nghị', 'Đơn vị', 'Phương tiện', 'Người đề nghị', 'Mục đích',
-             'Bắt đầu', 'Kết thúc', 'Trạng thái'],
-        )
+        headers = ['Mã đề nghị', 'Đơn vị', 'Phương tiện', 'Người đề nghị', 'Mục đích', 'Bắt đầu', 'Kết thúc', 'Trạng thái']
+        rows = []
         for order in orders.select_related('unit', 'vehicle', 'requester').order_by('starts_at', 'pk'):
-            writer.writerow([
+            rows.append([
                 _csv_value(order.code),
                 _csv_value(order.unit.name),
                 _csv_value(order.vehicle.plate_number if order.vehicle_id else ''),
@@ -631,7 +776,7 @@ def reports(request):
                 _local_datetime(order.ends_at),
                 order.get_status_display(),
             ])
-        return response
+        return _export_rows(request, 'bao-cao-dieu-dong', headers, rows)
     if valid and export_type == 'costs':
         response, writer = _csv_response(
             'bao-cao-chi-phi.csv',
@@ -869,8 +1014,41 @@ def reports(request):
         row['label'] = row['month'].strftime('%b %Y')
         row['width'] = round(row['total'] * 100 / max_monthly_trips) if max_monthly_trips else 0
 
+    # Low-priority: simple anomaly detection (fuel over quota / data anomalies)
+    anomalies = []
+    try:
+        from apps.finance.models import FuelStandard
+        stds = {s.vehicle_type: float(s.liters_per_100km) for s in FuelStandard.objects.all()}
+        for a in allocations.select_related('vehicle','unit','trip')[:500]:
+            trip = a.trip
+            if trip and trip.distance_km:
+                std = stds.get(a.vehicle.vehicle_type)
+                actual = (float(a.liters) / float(trip.distance_km)) * 100
+                if std and actual > std:
+                    anomalies.append({
+                        'type': 'Vượt định mức nhiên liệu',
+                        'object': a.code,
+                        'detail': f'{a.vehicle.plate_number} - thực tế {actual:.2f} L/100km > định mức {std:.2f} L/100km (chuyến {trip.code})',
+                        'severity': 'warning',
+                    })
+    except Exception:
+        pass
+    try:
+        for t in trips.select_related('vehicle','driver')[:500]:
+            if t.km_after is not None and t.km_before is not None and t.km_after < t.km_before:
+                anomalies.append({
+                    'type': 'Bất thường số km',
+                    'object': t.code,
+                    'detail': f'{t.vehicle.plate_number} - km sau ({t.km_after}) nhỏ hơn km trước ({t.km_before})',
+                    'severity': 'danger',
+                })
+    except Exception:
+        pass
+    anomalies = anomalies[:30]
+
     context = {
         'filters_form': filter_form,
+        'anomalies': anomalies,
         'filters': {'start': start, 'end': end, 'unit': selected_unit.pk if selected_unit else ''},
         'selected_unit': selected_unit,
         'unit_rows': unit_rows,

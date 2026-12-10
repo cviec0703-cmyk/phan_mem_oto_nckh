@@ -80,12 +80,70 @@
                     <dt>Cập nhật gần nhất</dt><dd>{{ trip.updated_at|date:"d/m/Y H:i" }}</dd>
                 </dl>
             </section>
+            <section class="usage-panel" style="margin-top:14px;">
+                <h2>Đối soát nhiên liệu / định mức (theo chuyến & quyết toán)</h2>
+                <p style="margin:0 0 8px;color:#666;font-size:13px;">So sánh nhiên liệu thực tế của chuyến với định mức xe. Ngưỡng cảnh báo: vượt định mức chuẩn (có thể cấu hình thêm theo kỳ).</p>
+                <dl class="usage-definition-list">
+                    <dt>Tổng nhiên liệu chuyến</dt><dd>{{ fuel_total_liters }} lít</dd>
+                    <dt>Tổng chi phí nhiên liệu</dt><dd>{{ fuel_total_cost|floatformat:0 }} VNĐ</dd>
+                    <dt>Định mức xe</dt><dd>{% if quota_l_per_100km %}{{ quota_l_per_100km }} lít/100km{% else %}<span style="color:#888;">Chưa cấu hình định mức</span>{% endif %}</dd>
+                    <dt>Thực tế (chuyến)</dt><dd>{% if actual_l_per_100km %}{{ actual_l_per_100km }} lít/100km{% else %}<span style="color:#888;">Chưa đủ dữ liệu (cần km và nhiên liệu)</span>{% endif %}</dd>
+                    <dt>Cảnh báo</dt><dd>{% if over_quota %}<span style="color:#c0392b;font-weight:700;">Vượt định mức</span>{% elif actual_l_per_100km %}<span style="color:#0a7a3a;font-weight:700;">Trong định mức</span>{% else %}—{% endif %}</dd>
+                </dl>
+                <div class="table-scroll" style="margin-top:10px;">
+                    <table class="trip-table">
+                        <thead><tr><th>Mã cấp phát</th><th>Ngày</th><th>Km</th><th>Lít</th><th>Đơn giá</th><th>Thành tiền</th><th>Quyết toán</th></tr></thead>
+                        <tbody>
+                        {% for a in fuel_allocations %}
+                            <tr>
+                                <td>{{ a.code }}</td>
+                                <td>{{ a.issued_at|date:"d/m/Y" }}</td>
+                                <td>{{ a.km }}</td>
+                                <td>{{ a.liters }}</td>
+                                <td>{{ a.unit_price|floatformat:0 }}</td>
+                                <td>{{ a.amount|floatformat:0 }}</td>
+                                <td>{% if a.settlement %}{{ a.settlement.get_status_display }} (lệch {{ a.settlement.deviation_liters }} l){% else %}<span style="color:#888;">Chưa quyết toán</span>{% endif %}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="7" class="empty-row">Chưa có cấp phát nhiên liệu cho chuyến này.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         {% elif tab == 'attachments' %}
             <section class="usage-panel">
-                <h2>Tài liệu chuyến đi</h2>
+                <h2>Tài liệu chuyến đi / Chứng từ</h2>
+                <p style="margin:0 0 10px;color:#666;font-size:13px;">Admin có thể duyệt hoặc từ chối chứng từ tài xế nộp.</p>
                 <div class="table-scroll"><table class="trip-table">
-                    <thead><tr><th>Tên tài liệu</th><th>Người tải lên</th><th>Thời gian</th><th></th></tr></thead>
-                    <tbody>{% for attachment in attachments %}<tr><td>{{ attachment.title }}</td><td>{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username|default:"—" }}</td><td>{{ attachment.created_at|date:"d/m/Y H:i" }}</td><td><a href="{% url 'usage_attachment_download' trip.pk attachment.pk %}">Tải xuống</a></td></tr>{% empty %}<tr><td colspan="4" class="empty-row">Chưa có tài liệu đính kèm.</td></tr>{% endfor %}</tbody>
+                    <thead><tr><th>Tên tài liệu</th><th>Người tải lên</th><th>Thời gian</th><th>Trạng thái duyệt</th><th>Thao tác</th></tr></thead>
+                    <tbody>{% for attachment in attachments %}<tr>
+                        <td>{{ attachment.title }}</td>
+                        <td>{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username|default:"—" }}</td>
+                        <td>{{ attachment.created_at|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            <div><strong>QL:</strong>
+                            {% if attachment.review_status == 'APPROVED' %}<span style="color:#0a7a3a;font-weight:700;">Đã duyệt</span>
+                            {% elif attachment.review_status == 'REJECTED' %}<span style="color:#c0392b;font-weight:700;">Từ chối</span>{% if attachment.review_note %}<br><small>{{ attachment.review_note }}</small>{% endif %}
+                            {% else %}<span style="color:#b36b00;font-weight:700;">Chờ duyệt</span>{% endif %}
+                            </div>
+                            <div style="margin-top:4px;"><strong>Tài chính:</strong>
+                            {% if attachment.finance_review_status == 'APPROVED' %}<span style="color:#0a7a3a;font-weight:700;">Đã xác nhận</span>
+                            {% elif attachment.finance_review_status == 'REJECTED' %}<span style="color:#c0392b;font-weight:700;">Từ chối</span>{% if attachment.finance_review_note %}<br><small>{{ attachment.finance_review_note }}</small>{% endif %}
+                            {% else %}<span style="color:#b36b00;font-weight:700;">Chờ xác nhận</span>{% endif %}
+                            {% if attachment.fuel_allocation_id %}<br><small>Gắn cấp phát #{{ attachment.fuel_allocation_id }}</small>{% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <a href="{% url 'usage_attachment_download' trip.pk attachment.pk %}?inline=1" target="_blank">Xem</a> |
+                            <a href="{% url 'usage_attachment_download' trip.pk attachment.pk %}">Tải xuống</a>
+                            {% if can_manage %}
+                            <form method="post" style="display:inline-block;margin-left:6px;">{% csrf_token %}<input type="hidden" name="action" value="review_attachment"><input type="hidden" name="attachment_id" value="{{ attachment.pk }}"><input type="hidden" name="review_status" value="APPROVED"><button class="btn" type="submit" style="padding:2px 8px;font-size:12px;">QL duyệt</button></form>
+                            <form method="post" style="display:inline-block;margin-left:4px;">{% csrf_token %}<input type="hidden" name="action" value="review_attachment"><input type="hidden" name="attachment_id" value="{{ attachment.pk }}"><input type="hidden" name="review_status" value="REJECTED"><input type="text" name="review_note" placeholder="Lý do từ chối" style="width:120px;font-size:12px;padding:3px;"><button class="btn" type="submit" style="padding:2px 8px;font-size:12px;">Từ chối</button></form>
+                            <form method="post" style="display:inline-block;margin-left:4px;">{% csrf_token %}<input type="hidden" name="action" value="finance_review_attachment"><input type="hidden" name="attachment_id" value="{{ attachment.pk }}"><input type="hidden" name="finance_review_status" value="APPROVED"><input type="text" name="fuel_allocation_id" placeholder="ID cấp phát" style="width:80px;font-size:12px;padding:3px;"><button class="btn" type="submit" style="padding:2px 8px;font-size:12px;">TC xác nhận</button></form>
+                            {% endif %}
+                        </td>
+                    </tr>{% empty %}<tr><td colspan="5" class="empty-row">Chưa có tài liệu đính kèm.</td></tr>{% endfor %}</tbody>
                 </table></div>
                 <form method="post" enctype="multipart/form-data" class="usage-form">
                     {% csrf_token %}<input type="hidden" name="action" value="add_attachment">

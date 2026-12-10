@@ -2031,3 +2031,35 @@ body {
         padding: 13px;
     }
 }
+
+/* Notifications panel */
+.driver-notifications { cursor: pointer; background: transparent; border: 0; }
+.driver-notification-panel {
+    margin: 14px max(20px, calc((100% - 920px) / 2));
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid #dbe5f0;
+    border-radius: 12px;
+    box-shadow: 0 4px 14px #0f294012;
+}
+.driver-notification-panel[hidden] { display: none !important; }
+.driver-notification-panel-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; }
+.driver-notification-panel-head h2 { margin:0; font-size:16px; color:#163b63; }
+.driver-notification-panel-head p { margin:4px 0 0; font-size:12px; color:#6b7f95; }
+.driver-notification-panel-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.driver-notification-list { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.driver-notification-item { padding:10px 12px; border:1px solid #e3ebf3; border-radius:10px; background:#f8fbff; }
+.driver-notification-item.unread { border-color:#b9d7fb; background:#eef6ff; }
+.driver-notification-item-top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+.driver-notification-item strong { font-size:13px; color:#173a62; }
+.driver-notification-item small { font-size:11px; color:#6f8196; }
+.driver-notification-item p { margin:6px 0 0; font-size:12px; color:#445a73; }
+.driver-notification-empty { padding:12px; color:#6b7f95; font-size:13px; }
+
+/* Driver history */
+.driver-history-list{display:grid;gap:10px;}
+.driver-history-item{padding:12px 14px;border:1px solid #e3ebf3;border-radius:10px;background:#fbfdff;}
+.driver-history-meta{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px;}
+.driver-history-kind{font-size:11px;font-weight:700;color:#0b5cab;background:#eaf3ff;padding:2px 8px;border-radius:999px;}
+.driver-history-item strong{display:block;color:#173a62;font-size:13px;}
+.driver-history-item p{margin:6px 0 0;color:#4a5f78;font-size:12px;white-space:pre-line;}

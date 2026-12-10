@@ -650,6 +650,62 @@ def vehicle_detail(request, vehicle_id):
 
 
 @login_required(login_url='/admin/login/')
+def vehicle_expiry_reminders(request):
+    user = request.user
+    vehicles = Vehicle.objects.select_related('unit')
+    if not _is_vehicle_manager(user):
+        unit = getattr(getattr(user, 'profile', None), 'unit', None)
+        vehicles = vehicles.filter(unit=unit) if unit else vehicles.none()
+    today = timezone.localdate()
+    soon = today + timedelta(days=30)
+
+    rows = []
+    for v in vehicles.order_by('unit__name', 'code'):
+        # insurance
+        if v.insurance_expiry:
+            days = (v.insurance_expiry - today).days
+            if days <= 30:
+                rows.append({'vehicle': v, 'kind': 'Bảo hiểm', 'name': v.insurance_policy_number or 'Bảo hiểm xe', 'expiry': v.insurance_expiry, 'days': days, 'status': 'Hết hạn' if days < 0 else 'Sắp hết hạn'})
+        # document expiries
+        for doc in v.documents.exclude(expiry_date__isnull=True):
+            days = (doc.expiry_date - today).days
+            if days <= 30:
+                rows.append({'vehicle': v, 'kind': doc.get_document_type_display(), 'name': doc.title, 'expiry': doc.expiry_date, 'days': days, 'status': 'Hết hạn' if days < 0 else 'Sắp hết hạn'})
+        # latest inspection from maintenance
+        try:
+            from apps.maintenance.models import InspectionRecord
+            insp = InspectionRecord.objects.filter(vehicle=v).order_by('-expiry_date', '-inspected_at').first()
+            if insp and insp.expiry_date:
+                days = (insp.expiry_date - today).days
+                if days <= 30:
+                    rows.append({'vehicle': v, 'kind': 'Đăng kiểm', 'name': insp.document_number or 'Đăng kiểm', 'expiry': insp.expiry_date, 'days': days, 'status': 'Hết hạn' if days < 0 else 'Sắp hết hạn'})
+        except Exception:
+            pass
+
+    rows.sort(key=lambda r: (r['days'], r['vehicle'].code))
+    return render(request, 'vehicles/expiry_reminders.html', {
+        'rows': rows,
+        'today': today,
+        'soon': soon,
+    })
+
+
+@login_required(login_url='/admin/login/')
+def vehicle_qr(request, vehicle_id):
+    vehicle = get_object_or_404(_vehicles_for_user(request.user), pk=vehicle_id)
+    detail_url = request.build_absolute_uri(reverse('vehicle_detail', args=[vehicle.pk]))
+    import qrcode, io
+    qr = qrcode.QRCode(box_size=8, border=2)
+    qr.add_data(detail_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    return HttpResponse(buf.getvalue(), content_type='image/png')
+
+
+@login_required(login_url='/admin/login/')
 def vehicle_document_download(request, vehicle_id, document_id):
     vehicle = get_object_or_404(_vehicles_for_user(request.user), pk=vehicle_id)
     document = get_object_or_404(vehicle.documents, pk=document_id)

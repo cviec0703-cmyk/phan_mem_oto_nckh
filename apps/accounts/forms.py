@@ -155,6 +155,20 @@ class UserBulkActionForm(forms.Form):
 
 
 class SystemConfigurationForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.fields['dispatch_approval_levels'].initial = getattr(self.instance, 'dispatch_approval_levels', 1) or 1
+        if self.is_bound and 'dispatch_approval_levels' not in self.data:
+            data = self.data.copy()
+            data['dispatch_approval_levels'] = str(getattr(self.instance, 'dispatch_approval_levels', 1) or 1)
+            self.data = data
+
+    def clean_dispatch_approval_levels(self):
+        value = self.cleaned_data.get('dispatch_approval_levels')
+        if value in (None, ''):
+            return getattr(self.instance, 'dispatch_approval_levels', 1) or 1
+        return value
     maintenance_alert_days = forms.IntegerField(
         min_value=1,
         max_value=365,
@@ -173,6 +187,14 @@ class SystemConfigurationForm(forms.ModelForm):
         label='Ngưỡng cảnh báo vượt định mức',
         widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 100}),
     )
+    dispatch_approval_levels = forms.IntegerField(
+        min_value=1,
+        max_value=3,
+        required=False,
+        initial=1,
+        label='Số cấp duyệt điều động',
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 3}),
+    )
 
     class Meta:
         model = SystemConfiguration
@@ -183,6 +205,7 @@ class SystemConfigurationForm(forms.ModelForm):
             'maintenance_alert_days',
             'inspection_alert_days',
             'fuel_deviation_percent',
+            'dispatch_approval_levels',
         )
         labels = {
             'system_name': 'Tên hệ thống',
@@ -191,6 +214,7 @@ class SystemConfigurationForm(forms.ModelForm):
             'maintenance_alert_days': 'Nhắc bảo dưỡng trước hạn',
             'inspection_alert_days': 'Nhắc đăng kiểm trước hạn',
             'fuel_deviation_percent': 'Ngưỡng cảnh báo vượt định mức',
+            'dispatch_approval_levels': 'Số cấp duyệt điều động',
         }
         widgets = {
             'system_name': forms.TextInput(attrs={'class': 'form-control'}),

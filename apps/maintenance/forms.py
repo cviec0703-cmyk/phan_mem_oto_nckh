@@ -181,6 +181,11 @@ class RepairCompletionForm(StyledFormMixin, forms.Form):
     )
     description = forms.CharField(label='Nội dung sửa chữa', widget=forms.Textarea(attrs={'rows': 3}))
     cost = forms.DecimalField(label='Chi phí (VNĐ)', min_value=0, max_digits=14, decimal_places=2)
+    resolution_note = forms.CharField(
+        label='Kết quả nghiệm thu / ghi chú',
+        required=False,
+        widget=forms.Textarea(attrs={'rows': 2, 'placeholder': 'Ghi nhận kết quả nghiệm thu, tình trạng xe sau sửa chữa...'}),
+    )
 
     def __init__(self, *args, started_at, **kwargs):
         super().__init__(*args, **kwargs)

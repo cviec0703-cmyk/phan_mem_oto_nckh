@@ -1,0 +1,96 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giám sát GPS tài xế</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=gps1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    .gps-wrap{padding:20px;}
+    .gps-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
+    .gps-head h1{margin:0;color:#163b63;font-size:24px;}
+    .gps-head p{margin:4px 0 0;color:#667;}
+    #gps-map{height:520px;border:1px solid #dbe5f0;border-radius:12px;overflow:hidden;background:#eef3f8;}
+    .gps-table{margin-top:14px;background:#fff;border:1px solid #dbe5f0;border-radius:12px;overflow:auto;}
+    .gps-table table{width:100%;border-collapse:collapse;font-size:13px;}
+    .gps-table th,.gps-table td{padding:10px 12px;border-bottom:1px solid #edf2f7;text-align:left;}
+    .gps-table th{background:#f7fafc;color:#334e68;}
+    .badge-on{color:#0a7a3a;font-weight:700;}
+    .badge-off{color:#888;}
+  </style>
+</head>
+<body>
+  <main class="gps-wrap">
+    <div class="gps-head">
+      <div>
+        <h1>Giám sát GPS tài xế (vị trí mới nhất)</h1>
+        <p>Hiển thị vị trí chia sẻ gần nhất của tài xế. Tự làm mới mỗi 15 giây. (Không lưu lịch sử hành trình)</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" href="{% url 'usage_list' %}">← Quản lý sử dụng</a>
+        <button class="btn primary" id="gps-refresh" type="button">Làm mới</button>
+      </div>
+    </div>
+    <div id="gps-map"></div>
+    <div class="gps-table">
+      <table>
+        <thead><tr><th>Tài xế</th><th>Đơn vị</th><th>Xe</th><th>Chuyến</th><th>Trạng thái</th><th>Vĩ độ</th><th>Kinh độ</th><th>Thời gian</th></tr></thead>
+        <tbody id="gps-tbody">
+          {% for p in positions %}
+          <tr>
+            <td>{{ p.driver }} ({{ p.driver_code }})</td>
+            <td>{{ p.unit }}</td><td>{{ p.vehicle }}</td><td>{{ p.trip }}</td>
+            <td>{% if p.is_sharing %}<span class="badge-on">Đang chia sẻ</span>{% else %}<span class="badge-off">Tắt</span>{% endif %}</td>
+            <td>{{ p.lat|default:"" }}</td><td>{{ p.lng|default:"" }}</td><td>{{ p.recorded_at }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8">Chưa có dữ liệu vị trí GPS.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </main>
+  <script>
+    const initial = {{ positions_json|safe }};
+    const map = L.map('gps-map').setView([16.5, 107.5], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
+    let markers = [];
+    function render(items) {
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+      const tbody = document.getElementById('gps-tbody');
+      tbody.innerHTML = '';
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="8">Chưa có dữ liệu vị trí GPS.</td></tr>';
+      }
+      const bounds = [];
+      items.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.driver} (${p.driver_code})</td><td>${p.unit||''}</td><td>${p.vehicle||''}</td><td>${p.trip||''}</td><td>${p.is_sharing?'<span class="badge-on">Đang chia sẻ</span>':'<span class="badge-off">Tắt</span>'}</td><td>${p.lat??''}</td><td>${p.lng??''}</td><td>${p.recorded_at||''}</td>`;
+        tbody.appendChild(tr);
+        if (p.lat != null && p.lng != null) {
+          const m = L.marker([p.lat, p.lng]).addTo(map);
+          m.bindPopup(`<b>${p.driver}</b><br>${p.vehicle||''} ${p.trip?('· '+p.trip):''}<br>${p.is_sharing?'Đang chia sẻ':'Tắt'}<br>${p.recorded_at||''}`);
+          markers.push(m);
+          if (p.is_sharing) bounds.push([p.lat, p.lng]);
+        }
+      });
+      if (bounds.length === 1) map.setView(bounds[0], 15);
+      else if (bounds.length > 1) map.fitBounds(bounds, {padding:[30,30]});
+    }
+    render(initial);
+    async function refresh() {
+      try {
+        const res = await fetch('{% url "gps_monitor_data" %}', {credentials:'same-origin'});
+        const data = await res.json();
+        if (data.ok) render(data.items || []);
+      } catch(e) {}
+    }
+    document.getElementById('gps-refresh').addEventListener('click', refresh);
+    setInterval(refresh, 15000);
+  </script>
+</body>
+</html>

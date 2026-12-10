@@ -8,7 +8,7 @@ from .models import SystemAuditLog, SystemConfiguration
 IGNORED_APP_LABELS = {'admin', 'contenttypes', 'sessions'}
 
 
-def record_model_change(instance, action):
+def record_model_change(instance, action, changes=''):
     app_label = instance._meta.app_label
     if app_label in IGNORED_APP_LABELS or isinstance(instance, SystemAuditLog):
         return
@@ -30,6 +30,7 @@ def record_model_change(instance, action):
         object_pk=str(instance.pk)[:100],
         object_repr=object_repr,
         description=f'{action_label} {model_name}: {object_repr}'[:500],
+        changes=(changes or '')[:4000],
         ip_address=ip_address,
     )
 
@@ -46,6 +47,7 @@ def record_system_configuration_change(configuration, actor, ip_address, changes
         object_pk=str(configuration.pk),
         object_repr=str(configuration)[:300],
         description=(f'{verb}; {details}.' if details else verb)[:500],
+        changes=details[:4000],
         ip_address=ip_address or None,
     )
 
@@ -61,3 +63,17 @@ def audit_model_save(sender, instance, created, raw=False, **kwargs):
 @receiver(post_delete)
 def audit_model_delete(sender, instance, **kwargs):
     record_model_change(instance, SystemAuditLog.Action.DELETE)
+
+
+def record_sensitive_action(*, actor, action, app_label, model_name, object_pk, object_repr, description, changes='', ip_address=None):
+    SystemAuditLog.objects.create(
+        actor=actor,
+        action=action,
+        app_label=app_label,
+        model_name=str(model_name)[:100],
+        object_pk=str(object_pk)[:100],
+        object_repr=str(object_repr)[:300],
+        description=str(description)[:500],
+        changes=(changes or '')[:4000],
+        ip_address=ip_address,
+    )

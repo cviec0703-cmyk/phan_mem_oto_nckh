@@ -24,10 +24,12 @@ from apps.finance.models import FuelAllocation
 from apps.maintenance.models import RepairRequest
 from apps.operations.models import (
     DriverGpsPosition,
+    DriverNotification,
     DriverSuggestion,
     TripLog,
     UsageAlert,
     UsageAttachment,
+    VehicleConditionPhoto,
     VehicleTrip,
 )
 from apps.operations.storage import UsageAttachmentStorage
@@ -207,6 +209,41 @@ class UsageWorkflowTests(TestCase):
         with self.assertRaises(ValueError):
             UsageAttachmentStorage().url(attachment.file.name)
 
+    def test_manager_approval_of_attachment_notifies_driver(self):
+        driver_user = get_user_model().objects.create_user(
+            username='attachment-driver',
+            password='Test123!',
+        )
+        self.driver.user = driver_user
+        self.driver.save(update_fields=['user'])
+        attachment = UsageAttachment.objects.create(
+            trip=self.trip,
+            title='Hóa đơn nhiên liệu',
+            file=SimpleUploadedFile('hoa-don.png', b'\x89PNG\r\n\x1a\nsample', content_type='image/png'),
+            uploaded_by=self.user,
+        )
+        self.client.force_login(self.manager)
+
+        response = self.client.post(
+            f'{reverse("attachment_review_queue")}?status=PENDING',
+            {
+                'action': 'approve_attachment',
+                'attachment_id': attachment.pk,
+                'review_note': 'Hợp lệ',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f'{reverse("attachment_review_queue")}?status=PENDING',
+        )
+        attachment.refresh_from_db()
+        self.assertEqual(attachment.review_status, UsageAttachment.ReviewStatus.APPROVED)
+        self.assertTrue(DriverNotification.objects.filter(
+            driver=self.driver,
+            title='Chứng từ đã được duyệt (quản lý)',
+        ).exists())
+
     def test_invalid_attachment_extension_is_rejected(self):
         response = self.client.post(
             f'{reverse("usage_detail", args=[self.trip.pk])}?tab=attachments',
@@ -308,6 +345,45 @@ class DriverPortalTests(TestCase):
             self.client.get(reverse('driver_offline')).status_code,
             200,
         )
+
+    def test_driver_can_start_trip_with_multiple_condition_images(self):
+        now = timezone.now()
+        order = DispatchOrder.objects.create(
+            code='DD-DRIVER-START-001',
+            unit=self.unit,
+            vehicle=self.vehicle,
+            requester=self.user,
+            purpose='Công tác kiểm thử ảnh',
+            starts_at=now - timedelta(minutes=10),
+            ends_at=now + timedelta(hours=2),
+            status=DispatchOrder.Status.APPROVED,
+        )
+        assignment = VehicleAssignment.objects.create(
+            order=order,
+            vehicle=self.vehicle,
+            assigned_by=self.user,
+        )
+        DriverAssignment.objects.create(
+            assignment=assignment,
+            driver=self.driver,
+            status=DriverAssignment.Status.ACCEPTED,
+        )
+
+        response = self.client.post(reverse('driver_portal'), {
+            'action': 'start',
+            'order_id': order.pk,
+            'km_before': self.vehicle.current_km,
+            'condition_notes': 'Ảnh kiểm tra tình trạng xe',
+            'condition_images': [
+                SimpleUploadedFile('truoc.png', b'\x89PNG\r\n\x1a\nfront', content_type='image/png'),
+                SimpleUploadedFile('sau.png', b'\x89PNG\r\n\x1a\nrear', content_type='image/png'),
+            ],
+        })
+
+        self.assertRedirects(response, reverse('driver_portal'))
+        trip = VehicleTrip.objects.get(dispatch_order=order)
+        self.assertEqual(trip.status, VehicleTrip.Status.IN_PROGRESS)
+        self.assertEqual(VehicleConditionPhoto.objects.filter(trip=trip).count(), 2)
 
     def test_driver_can_review_pending_dispatch_but_must_wait_for_admin_approval(self):
         starts_at = timezone.now() + timedelta(days=2)

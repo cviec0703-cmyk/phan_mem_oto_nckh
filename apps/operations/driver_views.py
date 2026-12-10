@@ -14,15 +14,29 @@ from django.views.decorators.http import require_http_methods
 
 from apps.dispatch.models import DispatchHistory, DispatchOrder, Driver, DriverAssignment
 from apps.finance.models import FuelAllocation
-from apps.maintenance.models import RepairRequest
+from apps.maintenance.models import RepairRequest, TechnicalAssessment, TechnicalAlert
+from apps.vehicles.models import Vehicle
 
 from .driver_forms import (
     DriverAssignmentReportForm,
+    DriverAssessmentForm,
     DriverFuelEntryForm,
     DriverIssueForm,
+    DriverReceiptForm,
     DriverSuggestionForm,
+    DriverTripStartForm,
 )
-from .models import DriverGpsPosition, DriverSuggestion, TripLog, UsageAlert, VehicleTrip
+from .models import (
+    DriverGpsPosition,
+    DriverNotification,
+    DriverSuggestion,
+    TripLog,
+    UsageAlert,
+    UsageAttachment,
+    VehicleConditionPhoto,
+    VehicleMileage,
+    VehicleTrip,
+)
 
 
 def _assigned_trips(driver):
@@ -46,6 +60,8 @@ def _render_driver_portal(
     bound_suggestion_form=None,
     bound_assignment_report_form=None,
     bound_report_order_id=None,
+    bound_start_form=None,
+    bound_start_order_id=None,
     status=200,
 ):
     active_trips = list(
@@ -71,11 +87,16 @@ def _render_driver_portal(
                 fuel_form = bound_form
             elif bound_action == 'report_issue':
                 issue_form = bound_form
+        receipt_form = DriverReceiptForm()
+        if trip.pk == bound_trip_id and bound_action == 'upload_receipt':
+            receipt_form = bound_form
         trip_cards.append({
             'trip': trip,
             'minimum_km': minimum_km,
             'fuel_form': fuel_form,
             'issue_form': issue_form,
+            'receipt_form': receipt_form,
+            'recent_attachments': list(trip.attachments.order_by('-created_at')[:3]),
         })
 
     active_order_ids = _assigned_trips(driver).filter(
@@ -126,6 +147,15 @@ def _render_driver_portal(
             if row['order'].pk == bound_report_order_id and bound_assignment_report_form
             else DriverAssignmentReportForm()
         )
+        if (
+            bound_start_form
+            and bound_start_order_id
+            and str(row['order'].pk) == str(bound_start_order_id)
+        ):
+            row['start_form'] = bound_start_form
+        else:
+            min_km = row['order'].vehicle.current_km if row['order'].vehicle else 0
+            row['start_form'] = DriverTripStartForm(minimum_km=min_km, initial={'km_before': min_km})
     pending_approval_order_count = sum(
         row['approval_pending'] for row in assigned_order_rows
     )
@@ -143,11 +173,30 @@ def _render_driver_portal(
         _assigned_trips(driver).filter(status=VehicleTrip.Status.COMPLETED)
         .order_by('-ends_at', '-pk')[:5]
     )
+    completed_trip_rows = []
+    for trip in completed_trips:
+        marker = f'[Đánh giá từ tài xế {driver.full_name} - chuyến {trip.code}]'
+        already_assessed = TechnicalAssessment.objects.filter(
+            vehicle=trip.vehicle,
+            note__startswith=marker,
+        ).exists()
+        assessment_form = DriverAssessmentForm()
+        if bound_action == 'submit_assessment' and str(bound_trip_id) == str(trip.pk) and bound_form is not None:
+            assessment_form = bound_form
+        completed_trip_rows.append({
+            'trip': trip,
+            'already_assessed': already_assessed,
+            'assessment_form': assessment_form,
+        })
     suggestions_query = DriverSuggestion.objects.filter(driver=driver).select_related(
         'reviewed_by',
         'dispatch_order',
     )
     suggestions = list(suggestions_query[:5])
+    notifications = list(
+        DriverNotification.objects.filter(driver=driver).order_by('-created_at', '-pk')[:10]
+    )
+    unread_notification_count = DriverNotification.objects.filter(driver=driver, is_read=False).count()
     return render(request, 'driver/home.html', {
         'driver': driver,
         'trip_cards': trip_cards,
@@ -156,11 +205,14 @@ def _render_driver_portal(
         'pending_approval_order_count': pending_approval_order_count,
         'waiting_order_count': waiting_order_count,
         'accepted_order_count': accepted_order_count,
-        'driver_notification_count': pending_approval_order_count + waiting_order_count,
+        'driver_notification_count': pending_approval_order_count + waiting_order_count + unread_notification_count,
+        'driver_notifications': notifications,
+        'unread_notification_count': unread_notification_count,
         'active_trip_count': len(active_trips),
         'gps_trips': active_trips,
         'finish_trip_count': sum(bool(trip.dispatch_order_id) for trip in active_trips),
         'completed_trips': completed_trips,
+        'completed_trip_rows': completed_trip_rows,
         'completed_trip_count': _assigned_trips(driver).filter(
             status=VehicleTrip.Status.COMPLETED,
         ).count(),
@@ -326,9 +378,16 @@ def driver_portal(request):
             return redirect('driver_portal')
 
         trip_id = request.POST.get('trip_id', '')
-        trip = get_object_or_404(_assigned_trips(driver).filter(
-            status__in=(VehicleTrip.Status.IN_PROGRESS, VehicleTrip.Status.OVERDUE),
-        ), pk=trip_id)
+        trip = None
+        if action == 'submit_assessment':
+            trip = get_object_or_404(
+                _assigned_trips(driver).filter(status=VehicleTrip.Status.COMPLETED),
+                pk=trip_id,
+            )
+        elif action in ('report_fuel', 'report_issue', 'upload_receipt', 'finish'):
+            trip = get_object_or_404(_assigned_trips(driver).filter(
+                status__in=(VehicleTrip.Status.IN_PROGRESS, VehicleTrip.Status.OVERDUE),
+            ), pk=trip_id)
 
         if action == 'report_fuel':
             latest_fuel = FuelAllocation.objects.filter(trip=trip).order_by('-issued_at', '-pk').first()
@@ -426,6 +485,99 @@ def driver_portal(request):
             messages.success(request, 'Đã gửi sự cố đến bộ phận kỹ thuật.')
             return redirect('driver_portal')
 
+        if action == 'submit_assessment':
+            form = DriverAssessmentForm(request.POST)
+            if not form.is_valid():
+                return _render_driver_portal(
+                    request,
+                    driver,
+                    bound_form=form,
+                    bound_action=action,
+                    bound_trip_id=trip.pk,
+                    status=400,
+                )
+            condition = dict(form.fields['condition'].choices).get(
+                form.cleaned_data['condition'], form.cleaned_data['condition']
+            )
+            note = form.cleaned_data['note']
+            is_ready = form.cleaned_data['condition'] == 'BINH_THUONG'
+            with transaction.atomic():
+                trip = get_object_or_404(
+                    _assigned_trips(driver).select_for_update().filter(
+                        status=VehicleTrip.Status.COMPLETED,
+                    ),
+                    pk=trip.pk,
+                )
+                # avoid duplicate assessment by same driver for same trip
+                marker = f'[Đánh giá từ tài xế {driver.full_name} - chuyến {trip.code}]'
+                existing = TechnicalAssessment.objects.filter(
+                    vehicle=trip.vehicle,
+                    note__startswith=marker,
+                ).exists()
+                if existing:
+                    messages.info(request, 'Bạn đã gửi đánh giá cho chuyến này rồi.')
+                    return redirect('driver_portal')
+                TechnicalAssessment.objects.create(
+                    vehicle=trip.vehicle,
+                    condition=condition,
+                    is_ready=is_ready,
+                    note=(f'{marker} {note}').strip(),
+                    assessed_by=request.user,
+                )
+                TripLog.objects.create(
+                    trip=trip,
+                    action='Tài xế đánh giá tình trạng xe',
+                    detail=f'{condition}. {note or "Không có ghi chú."}',
+                    performed_by=request.user,
+                )
+                if not is_ready:
+                    TechnicalAlert.objects.create(
+                        vehicle=trip.vehicle,
+                        alert_type='DRIVER_ASSESSMENT',
+                        title=f'Tài xế báo xe cần chú ý ({trip.vehicle.plate_number}) - chuyến {trip.code}',
+                        severity=TechnicalAlert.Severity.WARNING,
+                        due_at=timezone.localdate(),
+                    )
+            messages.success(request, 'Đã gửi đánh giá tình trạng xe cho quản trị/đơn vị kỹ thuật.')
+            return redirect('driver_portal')
+
+        if action == 'upload_receipt':
+            form = DriverReceiptForm(request.POST, request.FILES)
+            if not form.is_valid():
+                return _render_driver_portal(
+                    request,
+                    driver,
+                    bound_form=form,
+                    bound_action=action,
+                    bound_trip_id=trip.pk,
+                    status=400,
+                )
+            with transaction.atomic():
+                trip = get_object_or_404(
+                    _assigned_trips(driver).select_for_update().filter(
+                        status__in=(VehicleTrip.Status.IN_PROGRESS, VehicleTrip.Status.OVERDUE),
+                    ),
+                    pk=trip.pk,
+                )
+                receipt_type = dict(form.fields['receipt_type'].choices).get(
+                    form.cleaned_data['receipt_type'], 'Chứng từ'
+                )
+                title = f"[{receipt_type}] {form.cleaned_data['title']}".strip()
+                attachment = UsageAttachment.objects.create(
+                    trip=trip,
+                    title=title[:200],
+                    file=form.cleaned_data['file'],
+                    uploaded_by=request.user,
+                )
+                TripLog.objects.create(
+                    trip=trip,
+                    action='Tài xế nộp chứng từ/biên bản',
+                    detail=f'{title} (tệp: {attachment.file.name.rsplit("/", 1)[-1]})',
+                    performed_by=request.user,
+                )
+            messages.success(request, 'Đã nộp chứng từ/biên bản cho chuyến.')
+            return redirect('driver_portal')
+
         if action == 'finish':
             latest_fuel = FuelAllocation.objects.filter(trip=trip).order_by('-issued_at', '-pk').first()
             minimum_km = max(
@@ -474,40 +626,240 @@ def driver_portal(request):
                 ])
                 vehicle = trip.vehicle
                 vehicle.current_km = km_after
-                vehicle.status = return_status
+                # Vehicle status is applied when admin confirms handover (separate flow #7).
                 vehicle.save(update_fields=['current_km', 'status', 'updated_at'])
                 order = trip.dispatch_order
                 if order:
-                    order.status = DispatchOrder.Status.COMPLETED
+                    order.status = DispatchOrder.Status.REVIEW
                     order.save(update_fields=['status', 'updated_at'])
                     DispatchHistory.objects.create(
                         order=order,
-                        action='Tài xế cập nhật hoàn thành tại cổng lái xe',
+                        action='Tài xế cập nhật hoàn thành, chờ xác nhận bàn giao',
                         performed_by=request.user,
                         detail=(
-                            f'Số km cuối: {km_after}; tình trạng xe: '
+                            f'Số km cuối: {km_after}; tình trạng xe đề xuất: '
                             f'{dict(VehicleTrip.ReturnStatus.choices)[return_status]}. '
                             f'Chờ quản trị viên xác nhận bàn giao.'
                         ),
                     )
                 TripLog.objects.create(
                     trip=trip,
-                    action='Tài xế cập nhật hoàn thành tại cổng lái xe',
+                    action='Tài xế cập nhật hoàn thành, chờ xác nhận bàn giao',
                     detail=(
                         f'Số km cuối: {km_after}; quãng đường: {trip.distance_km} km; '
-                        f'tình trạng xe: {return_status}; {return_condition}'
+                        f'tình trạng xe đề xuất: {return_status}; {return_condition}'
                     ),
                     performed_by=request.user,
                 )
             messages.success(
                 request,
-                'Đã gửi cập nhật hoàn thành chuyến. Số liệu sẽ được quản trị viên xác nhận bàn giao.'
+                'Đã gửi cập nhật hoàn thành chuyến. Chờ quản trị viên xác nhận bàn giao phương tiện.'
             )
             return redirect('driver_portal')
 
-        return HttpResponse('Thao tác không hợp lệ.', status=400)
+        if action == 'start':
+            order_id = request.POST.get('order_id', '').strip()
+            if not order_id.isdigit():
+                messages.error(request, 'Mã đơn hàng không hợp lệ.')
+                return redirect('driver_portal')
+
+            # determine minimum km from order vehicle for validation
+            target_order = DispatchOrder.objects.filter(
+                pk=order_id,
+                assignment__drivers__driver=driver,
+                status=DispatchOrder.Status.APPROVED,
+            ).select_related('vehicle').first()
+            min_km = target_order.vehicle.current_km if target_order and target_order.vehicle else 0
+
+            form = DriverTripStartForm(
+                request.POST,
+                request.FILES,
+                minimum_km=min_km,
+            )
+            if not form.is_valid():
+                return _render_driver_portal(
+                    request,
+                    driver,
+                    bound_start_form=form,
+                    bound_start_order_id=order_id,
+                    status=400,
+                )
+
+            km_before = form.cleaned_data['km_before']
+            condition_notes = form.cleaned_data.get('condition_notes') or ''
+            condition_images = request.FILES.getlist('condition_images')
+            # validate all uploaded images
+            image_errors = []
+            max_size = 5 * 1024 * 1024
+            signatures = {
+                '.jpg': lambda h: h.startswith(b'\xff\xd8\xff'),
+                '.jpeg': lambda h: h.startswith(b'\xff\xd8\xff'),
+                '.png': lambda h: h.startswith(b'\x89PNG\r\n\x1a\n'),
+            }
+            for img_file in condition_images:
+                if img_file.size > max_size:
+                    image_errors.append(f'{img_file.name}: vượt quá 5 MB.')
+                    continue
+                ext = __import__('pathlib').Path(img_file.name).suffix.lower()
+                sig = signatures.get(ext)
+                if not sig:
+                    image_errors.append(f'{img_file.name}: chỉ chấp nhận JPG/JPEG/PNG.')
+                    continue
+                header = img_file.read(8)
+                img_file.seek(0)
+                if not sig(header):
+                    image_errors.append(f'{img_file.name}: không phải ảnh hợp lệ.')
+            if image_errors:
+                from django.contrib import messages as _messages
+                _messages.error(request, 'Ảnh không hợp lệ: ' + ' '.join(image_errors))
+                return _render_driver_portal(
+                    request, driver,
+                    bound_start_form=form,
+                    bound_start_order_id=order_id,
+                    status=400,
+                )
+
+            with transaction.atomic():
+                order = get_object_or_404(
+                    DispatchOrder.objects.select_for_update().filter(
+                        status=DispatchOrder.Status.APPROVED,
+                        assignment__drivers__driver=driver,
+                        assignment__drivers__status=DriverAssignment.Status.ACCEPTED,
+                    ).distinct(),
+                    pk=order_id,
+                )
+                vehicle = order.vehicle
+                if not vehicle:
+                    messages.error(request, 'Đơn hàng này chưa được phân công phương tiện.')
+                    return redirect('driver_portal')
+                if vehicle.status not in (Vehicle.Status.READY, Vehicle.Status.ASSIGNED):
+                    messages.error(
+                        request,
+                        'Phương tiện hiện không ở trạng thái sẵn sàng để bắt đầu chuyến.'
+                    )
+                    return redirect('driver_portal')
+
+                # Kiểm tra lịch trùng của xe và tài xế
+                from apps.dispatch.views import (
+                    _has_schedule_conflict,
+                    _driver_has_schedule_conflict,
+                    RESERVED_STATUSES,
+                    ACTIVE_STATUSES,
+                )
+                starts_at = timezone.now()
+                ends_at = order.ends_at
+                if _has_schedule_conflict(
+                    DispatchOrder, vehicle, starts_at, ends_at, order
+                ):
+                    messages.error(
+                        request,
+                        'Phương tiện đã có lịch điều động trùng thời gian hoặc đang được sử dụng.'
+                    )
+                    return redirect('driver_portal')
+                if _driver_has_schedule_conflict(
+                    driver, starts_at, ends_at, order
+                ):
+                    messages.error(
+                        request,
+                        'Tài xế đã có lịch điều động trùng thời gian hoặc đang thực hiện chuyến khác.'
+                    )
+                    return redirect('driver_portal')
+
+                trip, created = VehicleTrip.objects.get_or_create(
+                    dispatch_order=order,
+                    defaults={
+                        'code': f'CV-{timezone.localtime(starts_at).year}-{order.pk:06d}',
+                        'vehicle': vehicle,
+                        'driver': driver,
+                        'unit': order.unit,
+                        'purpose': order.purpose,
+                        'starts_at': starts_at,
+                        'ends_at': ends_at,
+                        'km_before': km_before,
+                        'status': VehicleTrip.Status.IN_PROGRESS,
+                        'route_note': order.reason,
+                    },
+                )
+                if not created:
+                    messages.error(request, 'Chuyến sử dụng đã được tạo trước đó.')
+                    return redirect('driver_portal')
+
+                vehicle.status = Vehicle.Status.IN_USE
+                vehicle.current_km = km_before
+                vehicle.save(update_fields=['status', 'current_km', 'updated_at'])
+
+                order.status = DispatchOrder.Status.IN_USE
+                order.save(update_fields=['status', 'updated_at'])
+
+                VehicleMileage.objects.create(trip=trip, km_value=km_before, is_start=True)
+                TripLog.objects.create(
+                    trip=trip,
+                    action='Tài xế bắt đầu sử dụng phương tiện',
+                    detail=(
+                        f'Số km đầu: {km_before}. '
+                        f'Tình trạng xe khi nhận: {condition_notes or "Không ghi chú"}.'
+                    ),
+                    performed_by=request.user,
+                )
+                DispatchHistory.objects.create(
+                    order=order,
+                    action='Tài xế bắt đầu chuyến tại cổng lái xe',
+                    performed_by=request.user,
+                    detail=(
+                        f'Số km đầu: {km_before}. '
+                        f'Tình trạng xe khi nhận: {condition_notes or "Không ghi chú"}.'
+                    ),
+                )
+
+                # Lưu ảnh tình trạng xe nhận (nếu có)
+                for img_file in condition_images:
+                    VehicleConditionPhoto.objects.create(
+                        trip=trip,
+                        image=img_file,
+                        note=condition_notes or 'Tình trạng xe khi nhận',
+                    )
+
+            messages.success(
+                request,
+                f'Đã bắt đầu chuyến {trip.code}. Số km đầu: {km_before} km.'
+            )
+            return redirect('driver_portal')
+
+        return HttpResponse('Thao tác không hợp lệ.', status=400)
+
 
     return _render_driver_portal(request, driver)
+
+
+@login_required(login_url='driver_login')
+@require_http_methods(['GET'])
+def driver_notifications_feed(request):
+    driver = Driver.objects.filter(user=request.user, is_active=True).first()
+    if not driver:
+        return JsonResponse({'ok': False, 'error': 'forbidden'}, status=403)
+    items = []
+    for n in DriverNotification.objects.filter(driver=driver).order_by('-created_at', '-pk')[:10]:
+        items.append({
+            'id': n.pk,
+            'title': n.title,
+            'message': n.message,
+            'level': n.level,
+            'is_read': n.is_read,
+            'created_at': timezone.localtime(n.created_at).strftime('%d/%m/%Y %H:%M'),
+            'order_code': n.dispatch_order.code if n.dispatch_order_id else '',
+        })
+    unread = DriverNotification.objects.filter(driver=driver, is_read=False).count()
+    return JsonResponse({'ok': True, 'unread': unread, 'items': items})
+
+
+@login_required(login_url='driver_login')
+@require_http_methods(['POST'])
+def driver_notifications_read(request):
+    driver = Driver.objects.filter(user=request.user, is_active=True).first()
+    if not driver:
+        return JsonResponse({'ok': False, 'error': 'forbidden'}, status=403)
+    DriverNotification.objects.filter(driver=driver, is_read=False).update(is_read=True)
+    return JsonResponse({'ok': True, 'unread': 0})
 
 
 @login_required(login_url='driver_login')
@@ -521,6 +873,96 @@ def driver_dispatch_action(request, order_id):
     from apps.dispatch.views import dispatch_detail
 
     return dispatch_detail(request, order_id)
+
+
+@login_required(login_url='driver_login')
+@require_http_methods(['GET'])
+def driver_history(request):
+    driver = Driver.objects.filter(user=request.user, is_active=True).select_related('unit').first()
+    if not driver:
+        return render(request, 'driver/unlinked.html', status=403)
+
+    trip_logs = list(
+        TripLog.objects.filter(
+            Q(performed_by=request.user) | Q(trip__driver=driver) | Q(trip__dispatch_order__assignment__drivers__driver=driver)
+        ).select_related('trip', 'trip__vehicle').distinct().order_by('-recorded_at', '-pk')[:100]
+    )
+    dispatch_histories = list(
+        DispatchHistory.objects.filter(
+            Q(performed_by=request.user) | Q(order__assignment__drivers__driver=driver)
+        ).select_related('order', 'performed_by').distinct().order_by('-created_at', '-pk')[:100]
+    )
+    fuel_allocations = list(
+        FuelAllocation.objects.filter(
+            Q(created_by=request.user) | Q(trip__driver=driver) | Q(trip__dispatch_order__assignment__drivers__driver=driver)
+        ).select_related('vehicle', 'trip').distinct().order_by('-issued_at', '-pk')[:50]
+    )
+    suggestions = list(
+        DriverSuggestion.objects.filter(driver=driver).select_related('dispatch_order').order_by('-created_at', '-pk')[:50]
+    )
+    notifications = list(
+        DriverNotification.objects.filter(driver=driver).order_by('-created_at', '-pk')[:50]
+    )
+
+    events = []
+    for log in trip_logs:
+        events.append({
+            'time': log.recorded_at,
+            'kind': 'Chuyến xe',
+            'title': log.action,
+            'detail': log.detail,
+            'ref': log.trip.code if log.trip_id else '',
+        })
+    for h in dispatch_histories:
+        events.append({
+            'time': h.created_at,
+            'kind': 'Điều động',
+            'title': h.action,
+            'detail': h.detail,
+            'ref': h.order.code if h.order_id else '',
+        })
+    for f in fuel_allocations:
+        events.append({
+            'time': timezone.make_aware(timezone.datetime.combine(f.issued_at, timezone.datetime.min.time())) if timezone.is_naive(timezone.datetime.combine(f.issued_at, timezone.datetime.min.time())) else timezone.datetime.combine(f.issued_at, timezone.datetime.min.time()),
+            'kind': 'Nhiên liệu',
+            'title': f'Cấp phát nhiên liệu {f.code}',
+            'detail': f'{f.liters} lít tại {f.km} km · {f.vehicle.plate_number if f.vehicle_id else ""}',
+            'ref': f.trip.code if f.trip_id else '',
+        })
+    for s in suggestions:
+        events.append({
+            'time': s.created_at,
+            'kind': 'Đề xuất',
+            'title': s.title,
+            'detail': f'{s.get_status_display()} - {s.description[:120]}',
+            'ref': s.dispatch_order.code if s.dispatch_order_id else '',
+        })
+    for n in notifications:
+        events.append({
+            'time': n.created_at,
+            'kind': 'Thông báo',
+            'title': n.title,
+            'detail': n.message,
+            'ref': n.dispatch_order.code if n.dispatch_order_id else '',
+        })
+
+    # normalize datetimes for sorting
+    normalized = []
+    for e in events:
+        t = e['time']
+        if t is None:
+            continue
+        if timezone.is_naive(t):
+            t = timezone.make_aware(t)
+        e['time'] = t
+        normalized.append(e)
+    normalized.sort(key=lambda x: x['time'], reverse=True)
+
+    return render(request, 'driver/history.html', {
+        'driver': driver,
+        'events': normalized[:200],
+        'event_count': len(normalized[:200]),
+    })
 
 
 def driver_offline(request):

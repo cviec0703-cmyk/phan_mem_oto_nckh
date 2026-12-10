@@ -53,6 +53,7 @@
             <label>Thao tác{{ form.action }}</label>
             <label>Người thực hiện{{ form.actor }}</label>
             <button type="submit" class="btn primary">⌕ Lọc nhật ký</button>
+            <button type="submit" name="export" value="csv" class="btn">↓ Xuất CSV</button>
             <a class="btn reset" href="/accounts/users/audit-log/">Đặt lại</a>
             {% if form.errors %}<div class="audit-errors">{{ form.errors }}</div>{% endif %}
         </form>
@@ -60,7 +61,7 @@
             <div class="audit-card-heading"><div><strong>Lịch sử hoạt động</strong><small>Các thay đổi được ghi nhận tự động khi người dùng thao tác</small></div><span class="readonly-badge">Chỉ xem · Không thể chỉnh sửa</span></div>
             <div class="audit-table-wrap">
                 <table class="audit-table">
-                    <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Phân hệ</th><th>Thao tác</th><th>Đối tượng / Nội dung</th><th>Địa chỉ IP</th></tr></thead>
+                    <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Phân hệ</th><th>Thao tác</th><th>Đối tượng / Nội dung</th><th>Chi tiết thay đổi</th><th>Địa chỉ IP</th></tr></thead>
                     <tbody>
                     {% for log in logs %}
                         <tr>
@@ -69,10 +70,11 @@
                             <td><span class="module-tag module-{{ log.app_label }}">{{ log.get_app_label_display }}</span></td>
                             <td><span class="action-tag action-{{ log.action|lower }}"><i></i>{{ log.get_action_display }}</span></td>
                             <td><strong>{{ log.object_repr }}</strong><small>{{ log.description }}</small></td>
+                            <td>{% if log.changes %}<small style="white-space:pre-wrap;">{{ log.changes }}</small>{% else %}<span style="color:#999;">—</span>{% endif %}</td>
                             <td>{{ log.ip_address|default:"—" }}</td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="6" class="audit-empty"><span>▤</span><strong>Chưa có nhật ký hoạt động</strong><small>Các thao tác thay đổi dữ liệu sẽ được lưu tại đây.</small></td></tr>
+                        <tr><td colspan="7" class="audit-empty"><span>▤</span><strong>Chưa có nhật ký hoạt động</strong><small>Các thao tác thay đổi dữ liệu sẽ được lưu tại đây.</small></td></tr>
                     {% endfor %}
                     </tbody>
                 </table>

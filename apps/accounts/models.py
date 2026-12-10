@@ -46,6 +46,11 @@ class SystemConfiguration(models.Model):
         default=10,
         validators=[MinValueValidator(0), MaxValueValidator(100)],
     )
+    dispatch_approval_levels = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(3)],
+        help_text='Số cấp duyệt điều động (1-3).',
+    )
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -90,6 +95,7 @@ class SystemAuditLog(models.Model):
     object_pk = models.CharField(max_length=100)
     object_repr = models.CharField(max_length=300)
     description = models.CharField(max_length=500)
+    changes = models.TextField(blank=True, default='')
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

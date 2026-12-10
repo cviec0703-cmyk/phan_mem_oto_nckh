@@ -781,6 +781,19 @@ class DispatchWorkflowTests(TestCase):
         self.vehicle.refresh_from_db()
         self.assertEqual(trip.status, VehicleTrip.Status.COMPLETED)
         self.assertEqual(trip.distance_km, 40)
+        # Feature #7: driver finish moves order to REVIEW; admin confirms handover separately.
+        self.assertEqual(order.status, DispatchOrder.Status.REVIEW)
+        self.assertEqual(self.vehicle.status, Vehicle.Status.IN_USE)
+
+        # Admin confirms handover (separate flow)
+        self.client.force_login(self.admin)
+        handed_over = self.client.post(reverse('dispatch_detail', args=[order.pk]), {
+            'action': 'handover',
+        })
+        self.assertEqual(handed_over.status_code, 302)
+        trip.refresh_from_db()
+        order.refresh_from_db()
+        self.vehicle.refresh_from_db()
         self.assertEqual(order.status, DispatchOrder.Status.COMPLETED)
         self.assertEqual(self.vehicle.status, Vehicle.Status.READY)
         self.assertEqual(
@@ -788,8 +801,9 @@ class DispatchWorkflowTests(TestCase):
             DriverAssignment.Status.COMPLETED,
         )
         self.assertTrue(trip.logs.filter(
-            action='Tài xế gửi cập nhật hoàn thành tại Quản lý sử dụng',
+            action='Tài xế gửi cập nhật hoàn thành, chờ xác nhận bàn giao',
         ).exists())
+        self.assertTrue(trip.logs.filter(action='Xác nhận bàn giao phương tiện').exists())
         with override_settings(ROOT_URLCONF='vehicle_management.urls'):
             usage_response = self.client.get(reverse('usage_list'))
         self.assertContains(usage_response, trip.code)

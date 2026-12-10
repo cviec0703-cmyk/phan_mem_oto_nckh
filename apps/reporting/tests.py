@@ -597,6 +597,17 @@ class ReportsTests(TestCase):
         rows = list(csv.reader(StringIO(content)))
         self.assertEqual(len(rows[0]), len(rows[1]))
 
+    def test_summary_pdf_export_returns_pdf_document(self):
+        response = self.client.get(reverse('reports'), {
+            'start': self.today.isoformat(),
+            'end': self.today.isoformat(),
+            'export': 'summary_pdf',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response.content.startswith(b'%PDF'))
+
     def test_detail_exports_apply_date_and_unit_filters(self):
         other_trip = VehicleTrip.objects.create(
             code='RP-T02',

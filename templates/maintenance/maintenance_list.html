@@ -93,12 +93,29 @@
                     {% empty %}<tr><td colspan="7" class="empty-row">Chưa có lịch bảo dưỡng phù hợp.</td></tr>{% endfor %}
                     </tbody></table>
                 {% elif tab == 'repairs' %}
-                    <div class="list-toolbar"><strong>Yêu cầu sửa chữa</strong><a href="{% url 'repair_request_create' %}">＋ Báo hỏng / yêu cầu sửa chữa</a></div>
-                    <table><thead><tr><th>STT</th><th>Phương tiện</th><th>Thời gian báo</th><th>Mô tả hư hỏng</th><th>Người báo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-                    {% for repair in items %}<tr><td>{{ forloop.counter0|add:items.start_index }}</td><td><strong>{{ repair.vehicle.plate_number }}</strong><small>{{ repair.vehicle.unit.name }}</small></td><td>{{ repair.reported_at|date:"d/m/Y H:i" }}</td><td>{{ repair.description|truncatechars:90 }}{% if repair.evidence %}<small><a href="{% url 'repair_request_evidence_download' repair.pk %}">Tải ảnh sự cố</a></small>{% endif %}</td><td>{{ repair.requested_by.get_full_name|default:repair.requested_by.username|default:"—" }}</td><td><span class="technical-status {% if repair.status == 'COMPLETED' %}status-done{% elif repair.status == 'IN_PROGRESS' or repair.status == 'STARTED' %}status-progress{% elif repair.status == 'CANCELLED' %}status-overdue{% else %}status-pending{% endif %}"><i></i>{{ repair.get_status_display }}</span></td><td class="actions">
-                        {% if repair.status == 'PENDING' %}<form method="post" action="{% url 'repair_request_action' repair.pk %}">{% csrf_token %}{% if can_manage %}<button name="action" value="start">Bắt đầu sửa</button>{% endif %}{% if can_manage or repair.requested_by_id == request.user.id %}<button name="action" value="cancel">Hủy</button>{% endif %}</form>{% endif %}
-                        {% if can_manage and repair.status == 'IN_PROGRESS' %}<a href="{% url 'repair_request_complete' repair.pk %}">Hoàn tất</a>{% endif %}
-                    </td></tr>{% empty %}<tr><td colspan="7" class="empty-row">Chưa có yêu cầu sửa chữa.</td></tr>{% endfor %}
+                    <div class="list-toolbar"><strong>Yêu cầu sửa chữa (quy trình khép kín)</strong><a href="{% url 'repair_request_create' %}">＋ Báo hỏng / yêu cầu sửa chữa</a></div>
+                    <p style="margin:0 0 10px;color:#666;font-size:13px;">Luồng: Báo sự cố → Tiếp nhận/Phân công → Đang xử lý → Nghiệm thu hoàn tất (tự cập nhật trạng thái xe).</p>
+                    <table><thead><tr><th>STT</th><th>Phương tiện</th><th>Thời gian báo</th><th>Mô tả hư hỏng</th><th>Người báo / Phụ trách</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+                    {% for repair in items %}<tr>
+                        <td>{{ forloop.counter0|add:items.start_index }}</td>
+                        <td><strong>{{ repair.vehicle.plate_number }}</strong><small>{{ repair.vehicle.unit.name }}</small></td>
+                        <td>{{ repair.reported_at|date:"d/m/Y H:i" }}{% if repair.received_at %}<small>Tiếp nhận: {{ repair.received_at|date:"d/m/Y H:i" }}</small>{% endif %}{% if repair.completed_at %}<small>Hoàn tất: {{ repair.completed_at|date:"d/m/Y H:i" }}</small>{% endif %}</td>
+                        <td>{{ repair.description|truncatechars:90 }}{% if repair.resolution_note %}<small><strong>Kết quả:</strong> {{ repair.resolution_note|truncatechars:80 }}</small>{% endif %}{% if repair.evidence %}<small><a href="{% url 'repair_request_evidence_download' repair.pk %}">Tải ảnh sự cố</a></small>{% endif %}</td>
+                        <td>{{ repair.requested_by.get_full_name|default:repair.requested_by.username|default:"—" }}{% if repair.assigned_to %}<small>Phụ trách: {{ repair.assigned_to.get_full_name|default:repair.assigned_to.username }}</small>{% endif %}</td>
+                        <td><span class="technical-status {% if repair.status == 'COMPLETED' %}status-done{% elif repair.status == 'IN_PROGRESS' or repair.status == 'STARTED' %}status-progress{% elif repair.status == 'CANCELLED' %}status-overdue{% else %}status-pending{% endif %}"><i></i>{{ repair.get_status_display }}</span></td>
+                        <td class="actions">
+                        {% if repair.status == 'PENDING' %}
+                            <form method="post" action="{% url 'repair_request_action' repair.pk %}" style="display:inline;">{% csrf_token %}
+                                {% if can_manage %}<button name="action" value="receive" type="submit">Tiếp nhận</button>{% endif %}
+                                {% if can_manage %}<button name="action" value="start" type="submit">Bắt đầu xử lý</button>{% endif %}
+                                {% if can_manage or repair.requested_by_id == request.user.id %}<button name="action" value="cancel" type="submit">Hủy</button>{% endif %}
+                            </form>
+                        {% endif %}
+                        {% if can_manage and repair.status == 'IN_PROGRESS' or can_manage and repair.status == 'STARTED' %}
+                            <a href="{% url 'repair_request_complete' repair.pk %}">Nghiệm thu / Hoàn tất</a>
+                        {% endif %}
+                        </td>
+                    </tr>{% empty %}<tr><td colspan="7" class="empty-row">Chưa có yêu cầu sửa chữa.</td></tr>{% endfor %}
                     </tbody></table>
                 {% elif tab == 'inspections' %}
                     <div class="list-toolbar"><strong>Hồ sơ đăng kiểm</strong>{% if can_manage %}<a href="{% url 'inspection_create' %}">＋ Ghi nhận đăng kiểm</a>{% endif %}</div>

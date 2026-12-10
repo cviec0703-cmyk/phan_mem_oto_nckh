@@ -71,6 +71,11 @@ class VehicleMileage(models.Model):
 
 
 class UsageAttachment(models.Model):
+    class ReviewStatus(models.TextChoices):
+        PENDING = 'PENDING', 'Chờ duyệt'
+        APPROVED = 'APPROVED', 'Đã duyệt'
+        REJECTED = 'REJECTED', 'Từ chối'
+
     trip = models.ForeignKey(VehicleTrip, on_delete=models.CASCADE, related_name='attachments')
     title = models.CharField(max_length=200)
     file = models.FileField(storage=UsageAttachmentStorage(), upload_to='%Y/%m/')
@@ -80,6 +85,35 @@ class UsageAttachment(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name='usage_attachments',
+    )
+    # Cấp 1: quản lý/điều phối duyệt chứng từ
+    review_status = models.CharField(max_length=20, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)
+    review_note = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='reviewed_usage_attachments',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    # Cấp 2: tài chính xác nhận/quyết toán
+    finance_review_status = models.CharField(max_length=20, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)
+    finance_review_note = models.TextField(blank=True)
+    finance_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='finance_reviewed_usage_attachments',
+    )
+    finance_reviewed_at = models.DateTimeField(null=True, blank=True)
+    fuel_allocation = models.ForeignKey(
+        'finance.FuelAllocation',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='evidence_attachments',
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -103,11 +137,32 @@ class UsageAlert(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['trip', 'title'],
                 condition=models.Q(is_resolved=False, trip__isnull=False),
+                fields=('trip', 'title'),
                 name='usage_open_trip_alert_uniq',
-            ),
+            )
         ]
+
+
+class VehicleConditionPhoto(models.Model):
+    trip = models.ForeignKey(
+        VehicleTrip,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='condition_photos',
+    )
+    image = models.ImageField(storage=UsageAttachmentStorage(), upload_to='vehicle_conditions/%Y/%m/')
+    note = models.CharField(max_length=300, blank=True)
+    taken_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-taken_at']
+        verbose_name = 'Ảnh tình trạng xe nhận'
+        verbose_name_plural = 'Ảnh tình trạng xe nhận'
+
+    def __str__(self):
+        return f'Ảnh tình trạng xe - {self.trip.code if self.trip else "chưa có chuyến"}'
 
 
 class DriverSuggestion(models.Model):
@@ -191,3 +246,33 @@ class DriverGpsPosition(models.Model):
 
     def __str__(self):
         return f'{self.driver.code} - vị trí GPS'
+
+
+
+class DriverNotification(models.Model):
+    class Level(models.TextChoices):
+        INFO = 'INFO', 'Thông tin'
+        SUCCESS = 'SUCCESS', 'Thành công'
+        WARNING = 'WARNING', 'Cảnh báo'
+
+    driver = models.ForeignKey(Driver, on_delete=models.CASCADE, related_name='notifications')
+    dispatch_order = models.ForeignKey(
+        DispatchOrder,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='driver_notifications',
+    )
+    title = models.CharField(max_length=200)
+    message = models.TextField(blank=True)
+    level = models.CharField(max_length=20, choices=Level.choices, default=Level.INFO)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['driver', 'is_read', '-created_at'])]
+
+    def __str__(self):
+        return f'{self.driver.code}: {self.title}'
+

@@ -22,6 +22,7 @@ from apps.maintenance.models import (
     inspection_result_is_passed,
 )
 from apps.operations.models import (
+    DriverNotification,
     DriverSuggestion,
     TripLog,
     UsageAlert,
@@ -136,6 +137,24 @@ def _history(order, actor, action, detail=''):
         performed_by=actor,
         detail=detail,
     )
+
+
+def _notify_order_drivers(order, title, message='', level='INFO', exclude_user=None):
+    drivers = Driver.objects.filter(assignments__assignment__order=order).distinct()
+    if exclude_user is not None:
+        drivers = drivers.exclude(user=exclude_user)
+    notifications = [
+        DriverNotification(
+            driver=driver,
+            dispatch_order=order,
+            title=title,
+            message=message,
+            level=level,
+        )
+        for driver in drivers
+    ]
+    if notifications:
+        DriverNotification.objects.bulk_create(notifications)
 
 
 def _assigned_drivers(order):
@@ -299,6 +318,17 @@ def _detail_context(order, active_tab='general', bound_forms=None):
         'vehicle', 'driver', 'unit'
     ).first()
     forms = bound_forms or {}
+    conflicts = []
+    if order.vehicle_id and order.starts_at and order.ends_at:
+        conflicts = list(
+            DispatchOrder.objects.filter(
+                vehicle_id=order.vehicle_id,
+                starts_at__lt=order.ends_at,
+                ends_at__gt=order.starts_at,
+            ).exclude(pk=order.pk).exclude(
+                status__in=[DispatchOrder.Status.CANCELLED, DispatchOrder.Status.REJECTED]
+            ).select_related('unit', 'requester').order_by('starts_at')[:10]
+        )
     return {
         'order': order,
         'active_tab': active_tab,
@@ -312,11 +342,13 @@ def _detail_context(order, active_tab='general', bound_forms=None):
             DispatchAssignmentForm(user=order.requester, unit=order.unit),
         ),
         'finish_form': forms.get('finish', DispatchFinishForm()),
+        'schedule_conflicts': conflicts,
         'can_manage': False,
     }
 
 
 def _render_detail(request, order, active_tab='general', bound_forms=None, status=200):
+    from apps.accounts.models import SystemConfiguration
     context = _detail_context(order, active_tab, bound_forms)
     context['can_manage'] = _is_dispatch_manager(request.user)
     context['can_request'] = order.requester_id == request.user.pk
@@ -326,6 +358,9 @@ def _render_detail(request, order, active_tab='general', bound_forms=None, statu
         and context['is_manager']
         and order.requester_id != request.user.pk
     )
+    config = SystemConfiguration.objects.filter(pk=1).first()
+    context['dispatch_approval_levels'] = max(1, int(getattr(config, 'dispatch_approval_levels', 1) or 1))
+    context['approved_levels_count'] = order.approvals.filter(result=DispatchApproval.Result.APPROVED).count()
     context['units'] = _visible_units(request.user)
     if not bound_forms or 'assignment' not in bound_forms:
         context['assignment_form'] = DispatchAssignmentForm(user=request.user, unit=order.unit)
@@ -411,6 +446,17 @@ def dispatch_list(request):
                     'reviewed_at',
                     'updated_at',
                 ))
+                DriverNotification.objects.create(
+                    driver=suggestion.driver,
+                    dispatch_order=suggestion.dispatch_order,
+                    title=(
+                        f'Đề xuất "{suggestion.title}" đã được duyệt'
+                        if decision == 'approve'
+                        else f'Đề xuất "{suggestion.title}" không được duyệt'
+                    ),
+                    message=suggestion.admin_response or '',
+                    level='SUCCESS' if decision == 'approve' else 'WARNING',
+                )
             messages.success(
                 request,
                 'Đề xuất đã được duyệt.'
@@ -645,12 +691,26 @@ def dispatch_detail(request, order_id):
             messages.error(request, error)
             return redirect(f'{request.path}?tab=assignment')
         result = form.cleaned_data['result']
+        from apps.accounts.models import SystemConfiguration
+        config = SystemConfiguration.objects.filter(pk=1).first()
+        required_levels = max(1, int(getattr(config, 'dispatch_approval_levels', 1) or 1))
+        approved_so_far = order.approvals.filter(result=DispatchApproval.Result.APPROVED).count()
+        this_level = order.approvals.count() + 1
+
         if result == DispatchApproval.Result.APPROVED:
-            next_status = DispatchOrder.Status.APPROVED
+            if approved_so_far + 1 < required_levels:
+                next_status = DispatchOrder.Status.PENDING
+                approval_note = f'Đã duyệt cấp {approved_so_far + 1}/{required_levels}; chờ duyệt cấp tiếp theo.'
+            else:
+                next_status = DispatchOrder.Status.APPROVED
+                approval_note = 'Đề nghị đã được duyệt đủ cấp.'
         elif result == DispatchApproval.Result.REJECTED:
             next_status = DispatchOrder.Status.REJECTED
+            approval_note = 'Đề nghị bị từ chối.'
         else:
             next_status = DispatchOrder.Status.REVISION
+            approval_note = 'Yêu cầu bổ sung.'
+
         with transaction.atomic():
             try:
                 locked_vehicle = _lock_vehicle(order.vehicle_id)
@@ -671,17 +731,64 @@ def dispatch_detail(request, order_id):
                 order=order,
                 approver=request.user,
                 result=result,
-                level=order.approvals.count() + 1,
+                level=this_level,
                 reason=form.cleaned_data['reason'],
             )
             order.status = next_status
             order.save(update_fields=['status', 'updated_at'])
+            action_label = dict(DispatchApproval.Result.choices)[result]
+            detail = (form.cleaned_data['reason'] or '').strip()
+            detail = (detail + ' | ' + approval_note).strip(' |')
             _history(
                 order,
                 request.user,
-                dict(DispatchApproval.Result.choices)[result],
-                form.cleaned_data['reason'],
+                f'{action_label} (cấp {this_level}/{required_levels})' if result == DispatchApproval.Result.APPROVED else action_label,
+                detail,
             )
+            try:
+                from apps.accounts.signals import record_sensitive_action
+                from apps.accounts.models import SystemAuditLog
+                from apps.accounts.audit_context import get_audit_request_context
+                actor, ip = get_audit_request_context()
+                record_sensitive_action(
+                    actor=actor or request.user,
+                    action=SystemAuditLog.Action.UPDATE,
+                    app_label='dispatch',
+                    model_name='dispatchorder',
+                    object_pk=order.pk,
+                    object_repr=str(order),
+                    description=f'Phê duyệt điều động {order.code}: {action_label} cấp {this_level}/{required_levels}',
+                    changes=f'status={order.status}; result={result}; level={this_level}/{required_levels}; reason={form.cleaned_data.get("reason","")}',
+                    ip_address=ip,
+                )
+            except Exception:
+                pass
+            if result == DispatchApproval.Result.APPROVED and next_status == DispatchOrder.Status.APPROVED:
+                _notify_order_drivers(
+                    order,
+                    title=f'Đề nghị {order.code} đã được duyệt',
+                    message='Nhiệm vụ của bạn đã được quản lý duyệt đủ cấp. Vui lòng xác nhận nhận nhiệm vụ nếu chưa xác nhận.',
+                    level='SUCCESS',
+                    exclude_user=request.user,
+                )
+            elif result == DispatchApproval.Result.APPROVED and next_status == DispatchOrder.Status.PENDING:
+                messages.info(request, approval_note)
+            elif result == DispatchApproval.Result.REJECTED:
+                _notify_order_drivers(
+                    order,
+                    title=f'Đề nghị {order.code} bị từ chối',
+                    message=form.cleaned_data['reason'] or 'Đề nghị điều động đã bị từ chối.',
+                    level='WARNING',
+                    exclude_user=request.user,
+                )
+            else:
+                _notify_order_drivers(
+                    order,
+                    title=f'Đề nghị {order.code} cần bổ sung',
+                    message=form.cleaned_data['reason'] or 'Đề nghị cần bổ sung thông tin.',
+                    level='WARNING',
+                    exclude_user=request.user,
+                )
         messages.success(request, 'Kết quả phê duyệt đã được ghi nhận.')
         return redirect(f'{request.path}?tab=approvals')
 
@@ -725,6 +832,13 @@ def dispatch_detail(request, order_id):
                     request.user,
                     'Phân công phương tiện và lái xe',
                     f'{vehicle.plate_number}; ' + ', '.join(driver.full_name for driver in drivers),
+                )
+                _notify_order_drivers(
+                    order,
+                    title=f'Bạn được phân công chuyến {order.code}',
+                    message=f'Phương tiện {vehicle.plate_number}. Vui lòng kiểm tra và xác nhận nhiệm vụ.',
+                    level='INFO',
+                    exclude_user=request.user,
                 )
         except IntegrityError:
             messages.error(request, 'Không thể lưu phân công do dữ liệu vừa thay đổi. Hãy thử lại.')
@@ -917,8 +1031,7 @@ def dispatch_detail(request, order_id):
                 alert.save(update_fields=['is_resolved', 'resolved_by', 'resolved_at'])
             vehicle = order.vehicle
             vehicle.current_km = form.cleaned_data['km_after']
-            if from_driver_app:
-                vehicle.status = form.cleaned_data['return_status']
+            # Vehicle status is applied when admin confirms handover (separate flow).
             vehicle.save(update_fields=['current_km', 'status', 'updated_at'])
             VehicleMileage.objects.create(
                 trip=trip,
@@ -928,44 +1041,34 @@ def dispatch_detail(request, order_id):
             TripLog.objects.create(
                 trip=trip,
                 action=(
-                    'Tài xế gửi cập nhật hoàn thành tại Quản lý sử dụng'
+                    'Tài xế gửi cập nhật hoàn thành, chờ xác nhận bàn giao'
                     if from_driver_app
                     else 'Kết thúc hành trình, chờ bàn giao'
                 ),
                 detail=form.cleaned_data['return_condition'],
                 performed_by=request.user,
             )
-            order.status = (
-                DispatchOrder.Status.COMPLETED
-                if from_driver_app
-                else DispatchOrder.Status.REVIEW
-            )
+            order.status = DispatchOrder.Status.REVIEW
             order.save(update_fields=['status', 'updated_at'])
             support_request = InterUnitSupportRequest.objects.filter(
                 dispatch_order=order,
             ).first()
-            if support_request and from_driver_app:
+            if support_request:
                 support_request.status = InterUnitSupportRequest.Status.WAITING_CONFIRMATION
                 support_request.save(update_fields=['status', 'updated_at'])
-            if from_driver_app:
-                DriverAssignment.objects.filter(
-                    assignment__order=order,
-                ).exclude(status=DriverAssignment.Status.DECLINED).update(
-                    status=DriverAssignment.Status.COMPLETED,
-                )
             _history(
                 order,
                 request.user,
                 (
-                    'Tài xế cập nhật hoàn thành tại Quản lý sử dụng'
+                    'Tài xế cập nhật hoàn thành, chờ xác nhận bàn giao'
                     if from_driver_app
                     else 'Kết thúc chuyến, chờ xác nhận bàn giao'
                 ),
-                f"Số km cuối: {form.cleaned_data['km_after']}; trạng thái xe: {form.cleaned_data['return_status']}.",
+                f"Số km cuối: {form.cleaned_data['km_after']}; trạng thái xe đề xuất: {form.cleaned_data['return_status']}.",
             )
         messages.success(
             request,
-            'Đã ghi nhận hoàn thành chuyến trong mục Quản lý sử dụng và tự động hoàn tất điều động.'
+            'Đã ghi nhận hoàn thành chuyến. Chờ quản trị viên xác nhận bàn giao phương tiện.'
             if from_driver_app
             else 'Đã ghi nhận kết thúc chuyến; chờ xác nhận bàn giao phương tiện.',
         )
@@ -981,6 +1084,8 @@ def dispatch_detail(request, order_id):
         if not trip or trip.km_after is None:
             messages.error(request, 'Thiếu dữ liệu kết thúc chuyến; chưa thể hoàn tất bàn giao.')
             return redirect(f'{request.path}?tab=assignment')
+        confirmer_name = (request.POST.get('confirmer_name') or '').strip() or (request.user.get_full_name() or request.user.username)
+        handover_note = (request.POST.get('handover_note') or '').strip()
         with transaction.atomic():
             vehicle = _lock_vehicle(order.vehicle_id)
             vehicle.status = trip.return_status
@@ -988,26 +1093,112 @@ def dispatch_detail(request, order_id):
             vehicle.save(update_fields=['status', 'current_km', 'updated_at'])
             order.status = DispatchOrder.Status.COMPLETED
             order.save(update_fields=['status', 'updated_at'])
+            DriverAssignment.objects.filter(
+                assignment__order=order,
+            ).exclude(status=DriverAssignment.Status.DECLINED).update(
+                status=DriverAssignment.Status.COMPLETED,
+            )
             TripLog.objects.create(
                 trip=trip,
                 action='Xác nhận bàn giao phương tiện',
-                detail=f'Xe chuyển sang trạng thái {vehicle.get_status_display()}.',
+                detail=(
+                    f'Xe chuyển sang trạng thái {vehicle.get_status_display()}. '
+                    f'Người xác nhận: {confirmer_name}.'
+                    + (f' Ghi chú: {handover_note}' if handover_note else '')
+                ),
                 performed_by=request.user,
             )
             _history(
                 order,
                 request.user,
                 'Xác nhận bàn giao phương tiện',
-                f'Tình trạng: {trip.return_condition}; trạng thái xe: {vehicle.get_status_display()}.',
+                f'Tình trạng: {trip.return_condition}; trạng thái xe: {vehicle.get_status_display()}; người xác nhận: {confirmer_name}.'
+                + (f' Ghi chú: {handover_note}' if handover_note else ''),
             )
+            try:
+                from apps.accounts.signals import record_sensitive_action
+                from apps.accounts.audit_context import get_audit_request_context
+                actor, ip = get_audit_request_context()
+                record_sensitive_action(
+                    actor=actor or request.user,
+                    action=SystemAuditLog.Action.UPDATE,
+                    app_label='dispatch',
+                    model_name='dispatchorder',
+                    object_pk=order.pk,
+                    object_repr=str(order),
+                    description=f'Xác nhận bàn giao {order.code}',
+                    changes=f'status={order.status}; vehicle_status={vehicle.status}; km_after={trip.km_after}; confirmer={confirmer_name}; note={handover_note}',
+                    ip_address=ip,
+                )
+            except Exception:
+                pass
             support_request = InterUnitSupportRequest.objects.filter(
                 dispatch_order=order,
             ).first()
             if support_request:
                 support_request.status = InterUnitSupportRequest.Status.WAITING_CONFIRMATION
                 support_request.save(update_fields=['status', 'updated_at'])
+            _notify_order_drivers(
+                order,
+                title=f'Bàn giao chuyến {order.code} đã được xác nhận',
+                message=f'Quản trị viên đã xác nhận bàn giao. Trạng thái xe: {vehicle.get_status_display()}.',
+                level='SUCCESS',
+                exclude_user=request.user,
+            )
         messages.success(request, 'Đã xác nhận bàn giao và hoàn tất điều động.')
         return redirect(f'{request.path}?tab=history')
+
+    if action == 'return_handover':
+        if not _can_manage_request(request.user, order):
+            return HttpResponse(status=403)
+        if order.status != DispatchOrder.Status.REVIEW:
+            messages.error(request, 'Chỉ đơn đang chờ bàn giao mới có thể yêu cầu bổ sung.')
+            return redirect(request.path)
+        reason = (request.POST.get('reason') or '').strip()
+        if not reason:
+            messages.error(request, 'Vui lòng nhập lý do yêu cầu bổ sung bàn giao.')
+            return redirect(f'{request.path}?tab=assignment')
+        trip = VehicleTrip.objects.filter(dispatch_order=order).first()
+        with transaction.atomic():
+            order.status = DispatchOrder.Status.IN_USE
+            order.save(update_fields=['status', 'updated_at'])
+            if trip:
+                trip.status = VehicleTrip.Status.IN_PROGRESS
+                trip.ends_at = order.ends_at
+                trip.save(update_fields=['status', 'ends_at', 'updated_at'])
+                TripLog.objects.create(
+                    trip=trip,
+                    action='Admin yêu cầu bổ sung bàn giao',
+                    detail=f'Lý do: {reason}',
+                    performed_by=request.user,
+                )
+            _history(order, request.user, 'Yêu cầu bổ sung bàn giao', reason)
+            try:
+                from apps.accounts.signals import record_sensitive_action
+                from apps.accounts.audit_context import get_audit_request_context
+                actor, ip = get_audit_request_context()
+                record_sensitive_action(
+                    actor=actor or request.user,
+                    action=SystemAuditLog.Action.UPDATE,
+                    app_label='dispatch',
+                    model_name='dispatchorder',
+                    object_pk=order.pk,
+                    object_repr=str(order),
+                    description=f'Yêu cầu bổ sung bàn giao {order.code}',
+                    changes=f'status={order.status}; reason={reason}',
+                    ip_address=ip,
+                )
+            except Exception:
+                pass
+            _notify_order_drivers(
+                order,
+                title=f'Đơn {order.code} cần bổ sung bàn giao',
+                message=reason,
+                level='WARNING',
+                exclude_user=request.user,
+            )
+        messages.success(request, 'Đã trả đơn về cho tài xế bổ sung thông tin bàn giao.')
+        return redirect(f'{request.path}?tab=assignment')
 
     if action == 'cancel':
         if not _can_manage_request(request.user, order):

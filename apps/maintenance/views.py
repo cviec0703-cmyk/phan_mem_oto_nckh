@@ -232,7 +232,7 @@ def _items_for_tab(request, tab):
         status_values = MaintenancePlan.Status.values
         search_fields = ('content', 'service_unit', 'vehicle__plate_number', 'vehicle__code', 'vehicle__unit__name')
     elif tab == 'repairs':
-        items = RepairRequest.objects.filter(vehicle_id__in=vehicle_ids).select_related('vehicle', 'vehicle__unit', 'requested_by')
+        items = RepairRequest.objects.filter(vehicle_id__in=vehicle_ids).select_related('vehicle', 'vehicle__unit', 'requested_by', 'assigned_to')
         date_field = 'reported_at__date'
         status_values = RepairRequest.Status.values
         search_fields = ('description', 'vehicle__plate_number', 'vehicle__code', 'vehicle__unit__name')
@@ -723,6 +723,18 @@ def repair_request_action(request, repair_id):
     forbidden = _manager_forbidden(request)
     if forbidden:
         return forbidden
+
+    if action == 'receive':
+        if repair.status != RepairRequest.Status.PENDING:
+            messages.error(request, 'Chỉ yêu cầu đang chờ mới được tiếp nhận.')
+            return _redirect_tab('repairs')
+        repair.received_at = timezone.now()
+        if not repair.assigned_to_id:
+            repair.assigned_to = request.user
+        repair.save(update_fields=['received_at', 'assigned_to'])
+        messages.success(request, 'Đã tiếp nhận yêu cầu sửa chữa.')
+        return _redirect_tab('repairs')
+
     if action != 'start' or repair.status != RepairRequest.Status.PENDING:
         messages.error(request, 'Trạng thái hiện tại không cho phép bắt đầu sửa chữa.')
         return _redirect_tab('repairs')
@@ -739,10 +751,14 @@ def repair_request_action(request, repair_id):
             performed_by=request.user,
         )
         repair.status = RepairRequest.Status.IN_PROGRESS
-        repair.save(update_fields=['status'])
+        if not repair.received_at:
+            repair.received_at = timezone.now()
+        if not repair.assigned_to_id:
+            repair.assigned_to = request.user
+        repair.save(update_fields=['status', 'received_at', 'assigned_to'])
         vehicle.status = Vehicle.Status.MAINTENANCE
         vehicle.save(update_fields=['status', 'updated_at'])
-    messages.success(request, 'Đã bắt đầu sửa chữa.')
+    messages.success(request, 'Đã bắt đầu sửa chữa / xử lý sự cố.')
     return _redirect_tab('repairs')
 
 
@@ -765,6 +781,7 @@ def repair_request_complete(request, repair_id):
     )
     if request.method == 'POST' and form.is_valid():
         data = form.cleaned_data
+        resolution_note = (data.get('resolution_note') or '').strip()
         with transaction.atomic():
             repair_record = RepairRecord.objects.select_for_update().get(pk=repair_record.pk)
             if repair_record.completed_at is not None:
@@ -776,7 +793,9 @@ def repair_request_complete(request, repair_id):
             repair_record.performed_by = request.user
             repair_record.save(update_fields=['completed_at', 'description', 'cost', 'performed_by'])
             repair.status = RepairRequest.Status.COMPLETED
-            repair.save(update_fields=['status'])
+            repair.completed_at = timezone.now()
+            repair.resolution_note = resolution_note or data['description']
+            repair.save(update_fields=['status', 'completed_at', 'resolution_note'])
             if data['cost'] > Decimal('0'):
                 MaintenanceCost.objects.create(
                     vehicle=repair.vehicle,
@@ -785,7 +804,42 @@ def repair_request_complete(request, repair_id):
                     occurred_at=data['completed_at'],
                     reference=f'Biên bản sửa chữa #{repair_record.pk}',
                 )
-        messages.success(request, 'Đã hoàn thành yêu cầu sửa chữa. Hãy đánh giá kỹ thuật trước khi đưa xe hoạt động lại.')
+            vehicle = Vehicle.objects.select_for_update().get(pk=repair.vehicle_id)
+            has_open_repair = RepairRequest.objects.filter(
+                vehicle_id=vehicle.pk,
+                status__in=OPEN_REPAIR_STATUSES,
+            ).exclude(pk=repair.pk).exists()
+            has_open_plan = MaintenancePlan.objects.filter(
+                vehicle_id=vehicle.pk,
+                status__in=MANAGED_PLAN_STATUSES,
+            ).exists()
+            latest_failed_assessment = TechnicalAssessment.objects.filter(
+                vehicle_id=vehicle.pk,
+                is_ready=False,
+            ).order_by('-assessed_at', '-pk').first()
+            latest_ready_assessment = TechnicalAssessment.objects.filter(
+                vehicle_id=vehicle.pk,
+                is_ready=True,
+            ).order_by('-assessed_at', '-pk').first()
+            blocked_by_assessment = bool(
+                latest_failed_assessment
+                and (not latest_ready_assessment or latest_failed_assessment.pk > latest_ready_assessment.pk)
+            )
+            if vehicle.status != Vehicle.Status.RETIRED and not has_open_repair and not has_open_plan and not blocked_by_assessment:
+                vehicle.status = Vehicle.Status.READY
+                vehicle.save(update_fields=['status', 'updated_at'])
+                # resolve related active technical alerts for this vehicle's repair issue
+                TechnicalAlert.objects.filter(
+                    vehicle_id=vehicle.pk,
+                    is_resolved=False,
+                    alert_type__in=['REPAIR_REQUEST', 'USAGE_INCIDENT'],
+                ).update(
+                    is_resolved=True,
+                    resolved_at=timezone.now(),
+                    resolved_by=request.user,
+                    resolution_note='Đã nghiệm thu sửa chữa và đưa xe về sẵn sàng.',
+                )
+        messages.success(request, 'Đã nghiệm thu/hoàn thành sửa chữa. Trạng thái xe được cập nhật tự động khi không còn hạng mục đang mở.')
         return _redirect_tab('history')
     return render(request, 'maintenance/form.html', {
         'form': form,

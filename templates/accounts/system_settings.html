@@ -73,6 +73,11 @@
                         <label for="{{ form.fuel_deviation_percent.id_for_label }}">{{ form.fuel_deviation_percent.label }}</label>
                         <div class="number-field">{{ form.fuel_deviation_percent }}<span>% so với định mức</span></div>
                         {% if form.fuel_deviation_percent.errors %}<div class="field-error">{{ form.fuel_deviation_percent.errors }}</div>{% endif %}
+
+                        <label for="{{ form.dispatch_approval_levels.id_for_label }}" style="margin-top:12px;">{{ form.dispatch_approval_levels.label }}</label>
+                        <div class="number-field">{{ form.dispatch_approval_levels }}<span>cấp (1-3)</span></div>
+                        {% if form.dispatch_approval_levels.errors %}<div class="field-error">{{ form.dispatch_approval_levels.errors }}</div>{% endif %}
+                        <p class="field-help">1 = duyệt 1 lần. 2+ = cần duyệt tuần tự nhiều cấp trước khi đơn được phê duyệt.</p>
                     </div>
                     <div class="settings-hint">Ví dụ: ngưỡng 10% sẽ đánh dấu để đối chiếu khi nhiên liệu thực tế cao hơn định mức trên 10%.</div>
                 </section>

@@ -73,7 +73,11 @@
     const createSuggestionItem = (item, isCardItem = false) => {
         const anchor = document.createElement('a');
         anchor.href = item.url;
-        anchor.dataset.driverSuggestionId = String(item.id);
+        if (item.kind === 'admin') {
+            anchor.dataset.adminNotificationId = String(item.id);
+        } else {
+            anchor.dataset.driverSuggestionId = String(item.id);
+        }
 
         if (isCardItem) {
             anchor.className = 'alert blue-alert';
@@ -128,14 +132,16 @@
         button.classList.toggle('notification-clear', totalCount === 0);
 
         const oldNotificationSuggestions = [
-            ...notificationList.querySelectorAll('[data-driver-suggestion-id]'),
+            ...notificationList.querySelectorAll('[data-driver-suggestion-id],[data-admin-notification-id]'),
         ];
         const visibleNotificationCount = notificationList.querySelectorAll('.notification-item').length;
         oldNotificationSuggestions.forEach((item) => item.remove());
         notificationList.querySelector('.notification-empty')?.remove();
 
         for (const item of [...data.items].reverse()) {
-            notificationList.prepend(createSuggestionItem(item));
+            const el = createSuggestionItem(item);
+            if (item.kind === 'admin') { el.dataset.adminNotificationId = String(item.id); el.removeAttribute('data-driver-suggestion-id'); }
+            notificationList.prepend(el);
         }
 
         const visibleCount = Math.max(
@@ -156,7 +162,7 @@
         const alertCard = document.querySelector('.alert-card');
         const cardHeading = alertCard?.querySelector('.card-heading');
         if (alertCard && cardHeading) {
-            alertCard.querySelectorAll('[data-driver-suggestion-id]').forEach((item) => item.remove());
+            alertCard.querySelectorAll('[data-driver-suggestion-id],[data-admin-notification-id]').forEach((item) => item.remove());
             alertCard.querySelector('.empty')?.remove();
             for (const item of [...data.items].slice(0, 3).reverse()) {
                 cardHeading.after(createSuggestionItem(item, true));

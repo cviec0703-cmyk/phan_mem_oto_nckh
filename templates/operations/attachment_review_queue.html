@@ -1,0 +1,106 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duyệt chứng từ chuyến đi</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+  <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+  <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+  <link rel="stylesheet" href="{% static 'css/operations.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+  <nav>
+    <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+    <a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+    <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+    <a class="nav-link active" href="{% url 'usage_list' %}"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+    <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+    <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+    <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+  </nav>
+  <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+  <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+  <section class="usage-page">
+    <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Quản lý sử dụng <b>›</b> Duyệt chứng từ</div>
+    <div class="usage-heading">
+      <div class="usage-title"><span class="title-icon">🧾</span><div><h1>Duyệt chứng từ / hóa đơn chuyến đi</h1><p>Kiểm tra chứng từ tài xế nộp, duyệt hoặc từ chối (có lý do) và thông báo lại cho tài xế.</p></div></div>
+      <a class="btn" href="{% url 'usage_list' %}">← Quản lý sử dụng</a>
+    </div>
+    {% if messages %}<div class="usage-messages">{% for message in messages %}<div class="usage-message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    <div class="usage-filters" style="margin-bottom:12px;">
+      <a class="btn {% if status_filter == 'PENDING' %}primary{% endif %}" href="?status=PENDING">Chờ duyệt</a>
+      <a class="btn {% if status_filter == 'APPROVED' %}primary{% endif %}" href="?status=APPROVED">Đã duyệt</a>
+      <a class="btn {% if status_filter == 'REJECTED' %}primary{% endif %}" href="?status=REJECTED">Từ chối</a>
+    </div>
+    <article class="trip-card">
+      <div class="card-heading"><h3>Danh sách chứng từ</h3><span>{{ attachments|length }} bản ghi (tối đa 300)</span></div>
+      <div class="table-scroll"><table class="trip-table">
+        <thead><tr><th>Thời gian</th><th>Chuyến / Xe</th><th>Tài xế / Đơn vị</th><th>Chứng từ (xem trước)</th><th>Trạng thái duyệt</th><th>Thao tác</th></tr></thead>
+        <tbody>
+        {% for a in attachments %}
+          <tr>
+            <td>{{ a.created_at|date:"d/m/Y H:i" }}</td>
+            <td><strong><a href="{% url 'usage_detail' a.trip_id %}?tab=attachments">{{ a.trip.code }}</a></strong><br><small>{{ a.trip.vehicle.plate_number }}</small></td>
+            <td>{{ a.trip.driver.full_name|default:"—" }}<br><small>{{ a.trip.unit.name }}</small></td>
+            <td>
+              <div style="font-weight:600;">{{ a.title }}</div>
+              <small>Người nộp: {{ a.uploaded_by.get_full_name|default:a.uploaded_by.username|default:"—" }}</small><br>
+              {% with name=a.file.name|lower %}
+                {% if ".jpg" in name or ".jpeg" in name or ".png" in name or ".gif" in name or ".webp" in name %}
+                  <a href="{% url 'usage_attachment_download' a.trip_id a.pk %}?inline=1" target="_blank">
+                    <img src="{% url 'usage_attachment_download' a.trip_id a.pk %}?inline=1" alt="preview" style="max-width:140px;max-height:100px;border:1px solid #ddd;border-radius:6px;margin-top:6px;display:block;">
+                  </a>
+                {% elif ".pdf" in name %}
+                  <a class="btn" href="{% url 'usage_attachment_download' a.trip_id a.pk %}?inline=1" target="_blank" style="margin-top:6px;display:inline-block;">Xem PDF</a>
+                {% else %}
+                  <a class="btn" href="{% url 'usage_attachment_download' a.trip_id a.pk %}?inline=1" target="_blank" style="margin-top:6px;display:inline-block;">Xem/Tải file</a>
+                {% endif %}
+              {% endwith %}
+            </td>
+            <td>
+              <div><strong>QL duyệt:</strong>
+              {% if a.review_status == 'APPROVED' %}<span style="color:#0a7a3a;font-weight:700;">Đã duyệt</span>
+              {% elif a.review_status == 'REJECTED' %}<span style="color:#c0392b;font-weight:700;">Từ chối</span>{% if a.review_note %}<br><small>{{ a.review_note }}</small>{% endif %}
+              {% else %}<span style="color:#b36b00;font-weight:700;">Chờ duyệt</span>{% endif %}
+              </div>
+              <div style="margin-top:6px;"><strong>Tài chính/quyết toán:</strong>
+              {% if a.finance_review_status == 'APPROVED' %}<span style="color:#0a7a3a;font-weight:700;">Đã xác nhận</span>
+              {% elif a.finance_review_status == 'REJECTED' %}<span style="color:#c0392b;font-weight:700;">Từ chối</span>{% if a.finance_review_note %}<br><small>{{ a.finance_review_note }}</small>{% endif %}
+              {% else %}<span style="color:#b36b00;font-weight:700;">Chờ xác nhận</span>{% endif %}
+              {% if a.fuel_allocation %}<br><small>Gắn cấp phát: {{ a.fuel_allocation.code }}</small>{% endif %}
+              </div>
+            </td>
+            <td style="min-width:260px;">
+              <form method="post" style="margin-bottom:6px;">{% csrf_token %}<input type="hidden" name="attachment_id" value="{{ a.pk }}">
+                <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px;">
+                  <button class="btn" name="action" value="approve_attachment" type="submit">QL duyệt</button>
+                  <button class="btn" name="action" value="reject_attachment" type="submit">QL từ chối</button>
+                </div>
+                <input type="text" name="review_note" placeholder="Ghi chú / lý do từ chối" style="width:100%;font-size:12px;padding:4px;margin-bottom:6px;">
+                <div style="border-top:1px dashed #ddd;padding-top:6px;">
+                  <label style="font-size:12px;">Gắn mã cấp phát nhiên liệu (ID, tùy chọn)</label>
+                  <input type="text" name="fuel_allocation_id" value="{{ a.fuel_allocation_id|default:'' }}" placeholder="VD: 129" style="width:100%;font-size:12px;padding:4px;margin:3px 0;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <button class="btn" name="action" value="finance_approve_attachment" type="submit">TC xác nhận</button>
+                    <button class="btn" name="action" value="finance_reject_attachment" type="submit">TC từ chối</button>
+                  </div>
+                </div>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="empty-row">Không có chứng từ ở trạng thái này.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </article>
+  </section>
+</main>
+</body>
+</html>

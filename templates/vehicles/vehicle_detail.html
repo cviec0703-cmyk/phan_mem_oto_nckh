@@ -26,6 +26,17 @@
         </nav>
 
         {% if active_tab == 'info' %}
+        <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:10px 0 16px;padding:12px;border:1px solid #e5eaf0;border-radius:10px;background:#fafcff;">
+            <div>
+                <img src="{% url 'vehicle_qr' vehicle.id %}" alt="QR {{ vehicle.plate_number }}" style="width:140px;height:140px;border:1px solid #ddd;border-radius:8px;background:#fff;">
+            </div>
+            <div style="font-size:13px;color:#445;">
+                <div style="font-weight:700;color:#163b63;margin-bottom:6px;">Mã QR tra cứu hồ sơ xe</div>
+                <div>Quét để mở nhanh hồ sơ phương tiện <strong>{{ vehicle.plate_number }}</strong>.</div>
+                <div style="margin-top:8px;"><a class="btn" href="{% url 'vehicle_qr' vehicle.id %}" target="_blank">Mở ảnh QR</a> <a class="btn" href="{% url 'vehicle_expiry_reminders' %}">Nhắc hạn hồ sơ</a></div>
+                <div style="margin-top:8px;color:#666;">Bảo hiểm: {% if vehicle.insurance_expiry %}{{ vehicle.insurance_expiry|date:"d/m/Y" }}{% else %}Chưa có{% endif %}</div>
+            </div>
+        </div>
         <div class="vehicle-detail-grid">
             <div class="vehicle-detail-section"><h2>Nhận dạng phương tiện</h2><dl>
                 <dt>Mã phương tiện</dt><dd>{{ vehicle.code }}</dd>

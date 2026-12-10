@@ -1,0 +1,54 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#073b78">
+    <link rel="manifest" href="{% static 'manifest/driver.webmanifest' %}">
+    <link rel="icon" href="{% static 'icons/driver-app.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}?v=dashboard-2026">
+    <title>Lịch sử thao tác | Ứng dụng lái xe</title>
+</head>
+<body>
+    <header class="driver-header">
+        <a class="driver-brand" href="{% url 'driver_portal' %}">
+            <img src="{% static 'icons/driver-app.svg' %}" alt="" width="42" height="42">
+            <span><strong>Ứng dụng lái xe</strong><small>{{ driver.unit.name }}</small></span>
+        </a>
+        <div class="driver-header-actions">
+            <a class="driver-button secondary" href="{% url 'driver_portal' %}" style="text-decoration:none;">← Về trang chính</a>
+            <div class="driver-account">
+                <span>{{ driver.full_name }}</span>
+            </div>
+        </div>
+    </header>
+    <main class="driver-shell">
+        <section class="driver-panel">
+            <div class="driver-panel-heading">
+                <div class="driver-panel-title">
+                    <div>
+                        <h2>Lịch sử thao tác của tôi</h2>
+                        <p>Nhật ký chuyến, điều động, nhiên liệu, đề xuất và thông báo ({{ event_count }} mục gần nhất).</p>
+                    </div>
+                </div>
+            </div>
+            <div class="driver-history-list">
+                {% for e in events %}
+                    <article class="driver-history-item">
+                        <div class="driver-history-meta">
+                            <span class="driver-history-kind">{{ e.kind }}</span>
+                            <small>{{ e.time|date:"d/m/Y H:i" }}</small>
+                            {% if e.ref %}<small>Mã: {{ e.ref }}</small>{% endif %}
+                        </div>
+                        <strong>{{ e.title }}</strong>
+                        {% if e.detail %}<p>{{ e.detail }}</p>{% endif %}
+                    </article>
+                {% empty %}
+                    <div class="driver-empty"><strong>Chưa có lịch sử thao tác</strong><p>Các thao tác của bạn sẽ hiển thị tại đây.</p></div>
+                {% endfor %}
+            </div>
+        </section>
+    </main>
+</body>
+</html>

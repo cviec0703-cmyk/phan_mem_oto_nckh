@@ -40,7 +40,7 @@
         <div class="breadcrumb"><span>⌂</span> Tổng quan <b>›</b> Quản lý hồ sơ phương tiện</div>
         <div class="vehicle-heading">
             <div class="vehicle-title"><span class="title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11 6.8 6.8A2 2 0 0 1 8.6 5.5h6.8a2 2 0 0 1 1.8 1.3L19 11l1.2 1.2v5.3h-2v1.7h-2v-1.7H7.8v1.7h-2v-1.7h-2v-5.3L5 11Zm1.1-.4h11.8l-1.3-3.1H7.4l-1.3 3.1ZM7 15.6a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Zm10 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z"/></svg></span><div><h1>Quản lý hồ sơ phương tiện</h1><p>Tra cứu, quản lý thông tin và lịch sử vòng đời phương tiện ô tô</p></div></div>
-            <div class="heading-actions"><a class="btn primary" href="{% url 'vehicle_create' %}">＋ Thêm phương tiện</a><a class="btn" href="{% url 'vehicle_import' %}">▦ Nhập từ Excel</a><a class="btn" href="{% url 'vehicle_export' %}{% if filter_query %}?{{ filter_query }}{% endif %}">⇩ Xuất Excel</a></div>
+            <div class="heading-actions"><a class="btn primary" href="{% url 'vehicle_create' %}">＋ Thêm phương tiện</a><a class="btn" href="{% url 'vehicle_import' %}">▦ Nhập từ Excel</a><a class="btn" href="{% url 'vehicle_export' %}{% if filter_query %}?{{ filter_query }}{% endif %}">⇩ Xuất Excel</a><a class="btn" href="{% url 'vehicle_expiry_reminders' %}">⏰ Nhắc hạn</a></div>
         </div>
         {% if messages %}<div class="vehicle-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
         <div class="vehicle-kpis">

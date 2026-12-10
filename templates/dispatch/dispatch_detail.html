@@ -27,6 +27,17 @@
         </nav>
 
         {% if active_tab == 'general' %}
+        {% if schedule_conflicts %}
+        <section class="dispatch-info-card" style="margin-bottom:12px;border:1px solid #f2c7c7;background:#fff8f8;">
+            <h2 style="color:#b42318;">⚠ Cảnh báo trùng lịch xe</h2>
+            <p class="dispatch-muted">Xe này có lịch điều động trùng/đè thời gian với đơn khác. Cần kiểm tra trước khi duyệt/bắt đầu.</p>
+            <div class="dispatch-record-list">
+                {% for c in schedule_conflicts %}
+                <article><div><strong>{{ c.code }}</strong> — {{ c.get_status_display }}<small>{{ c.starts_at|date:"d/m/Y H:i" }} → {{ c.ends_at|date:"d/m/Y H:i" }} · {{ c.unit.name }}</small></div></article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
         <div class="dispatch-info-grid">
             <section class="dispatch-info-card"><h2>Thông tin đề nghị</h2><dl>
                 <dt>Mã đề nghị</dt><dd>{{ order.code }}</dd>
@@ -124,8 +135,24 @@
                 {% if order.status == 'REVIEW' and can_request or order.status == 'REVIEW' and is_manager %}
                 <form method="post" class="dispatch-action-form">
                     {% csrf_token %}<input type="hidden" name="action" value="handover">
-                    <p>Xác nhận đã nhận lại phương tiện và chuyển xe sang trạng thái đã ghi nhận.</p>
+                    <h3>Xác nhận bàn giao (luồng riêng)</h3>
+                    <p>Xác nhận đã nhận lại phương tiện. Hệ thống sẽ áp trạng thái xe theo đề xuất trả xe và hoàn tất điều động.</p>
+                    <label>Người xác nhận (ký xác nhận)
+                        <input class="dispatch-control" type="text" name="confirmer_name" value="{{ request.user.get_full_name|default:request.user.username }}" maxlength="150" required>
+                    </label>
+                    <label>Ghi chú bàn giao (không bắt buộc)
+                        <textarea class="dispatch-control" name="handover_note" rows="2" placeholder="Ví dụ: Đã kiểm tra hồ sơ/chứng từ, đồng ý bàn giao."></textarea>
+                    </label>
                     <button class="btn primary" type="submit">Xác nhận bàn giao</button>
+                </form>
+                <form method="post" class="dispatch-action-form" style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:10px;">
+                    {% csrf_token %}<input type="hidden" name="action" value="return_handover">
+                    <h3>Yêu cầu bổ sung bàn giao (2 chiều)</h3>
+                    <p>Nếu số km/tình trạng/chứng từ chưa đúng, trả đơn về cho tài xế bổ sung.</p>
+                    <label>Lý do yêu cầu bổ sung
+                        <textarea class="dispatch-control" name="reason" rows="2" required placeholder="Nhập lý do cần tài xế bổ sung..."></textarea>
+                    </label>
+                    <button class="btn" type="submit">Yêu cầu bổ sung</button>
                 </form>
                 {% endif %}
             </section>
@@ -134,6 +161,7 @@
         {% elif active_tab == 'approvals' %}
         <div class="dispatch-info-grid">
             <section class="dispatch-info-card"><h2>Lịch sử phê duyệt</h2>
+                <p class="dispatch-muted" style="margin-bottom:10px;">Cấu hình hiện tại: <strong>{{ dispatch_approval_levels }} cấp duyệt</strong>. Đã duyệt: <strong>{{ approved_levels_count }}/{{ dispatch_approval_levels }}</strong>{% if dispatch_approval_levels > 1 %} (cần duyệt đủ cấp trước khi đơn chuyển sang Đã duyệt).{% endif %}</p>
                 <div class="dispatch-record-list">
                 {% for approval in approvals %}
                     <article><div><strong>{{ approval.get_result_display }} · Cấp {{ approval.level }}</strong><small>{{ approval.approver.get_full_name|default:approval.approver.username }} · {{ approval.created_at|date:"d/m/Y H:i" }}</small>{% if approval.reason %}<p>{{ approval.reason }}</p>{% endif %}</div></article>

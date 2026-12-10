@@ -353,6 +353,22 @@ def system_audit_log(request):
     else:
         logs = logs.none()
 
+    if request.GET.get('export') == 'csv' and form.is_valid():
+        import csv
+        from django.http import HttpResponse
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="nhat-ky-he-thong.csv"'
+        response.write('\ufeff')
+        writer = csv.writer(response)
+        writer.writerow(['Thời gian','Người thực hiện','Hành động','Phân hệ','Đối tượng','Mã đối tượng','IP','Mô tả','Chi tiết thay đổi'])
+        for log in logs[:5000]:
+            actor = log.actor.get_full_name() or log.actor.username if log.actor_id else ''
+            writer.writerow([
+                timezone.localtime(log.created_at).strftime('%d/%m/%Y %H:%M:%S') if log.created_at else '',
+                actor, log.get_action_display(), log.app_label, log.object_repr, log.object_pk, log.ip_address, log.description, log.changes,
+            ])
+        return response
+
     paginator = Paginator(logs, 20)
     page = paginator.get_page(request.GET.get('page'))
     today = timezone.localdate()

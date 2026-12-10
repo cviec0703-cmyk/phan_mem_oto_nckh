@@ -1,0 +1,59 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhắc hạn hồ sơ / bảo hiểm / đăng kiểm</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+  <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
+  <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
+  <link rel="stylesheet" href="{% static 'css/vehicles.css' %}">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
+  <nav>
+    <a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div>
+    <a class="nav-link active" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a>
+    <a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
+    <a class="nav-link" href="{% url 'usage_list' %}"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a>
+    <a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a>
+    <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
+    <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
+  </nav>
+  <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+</aside>
+<main>
+  <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+  <section class="usage-page" style="padding:20px;">
+    <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Hồ sơ phương tiện <b>›</b> Nhắc hạn</div>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px;">
+      <div><h1 style="margin:0;color:#163b63;">Nhắc hạn đăng kiểm / bảo hiểm / hồ sơ xe</h1><p style="margin:4px 0 0;color:#667;">Các hạng mục hết hạn hoặc sắp hết hạn trong 30 ngày.</p></div>
+      <a class="btn" href="{% url 'vehicle_list' %}">← Danh sách phương tiện</a>
+    </div>
+    <article class="trip-card">
+      <div class="table-scroll"><table class="trip-table">
+        <thead><tr><th>Xe</th><th>Đơn vị</th><th>Loại hạn</th><th>Hồ sơ/Số</th><th>Ngày hết hạn</th><th>Còn lại</th><th>Trạng thái</th><th>QR</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><strong><a href="{% url 'vehicle_detail' r.vehicle.pk %}">{{ r.vehicle.plate_number }}</a></strong><br><small>{{ r.vehicle.code }}</small></td>
+            <td>{{ r.vehicle.unit.name }}</td>
+            <td>{{ r.kind }}</td>
+            <td>{{ r.name }}</td>
+            <td>{{ r.expiry|date:"d/m/Y" }}</td>
+            <td>{{ r.days }} ngày</td>
+            <td>{% if r.days < 0 %}<span style="color:#c0392b;font-weight:700;">Hết hạn</span>{% else %}<span style="color:#b36b00;font-weight:700;">Sắp hết hạn</span>{% endif %}</td>
+            <td><a href="{% url 'vehicle_qr' r.vehicle.pk %}" target="_blank">QR</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="empty-row">Không có hạng mục sắp/hết hạn trong 30 ngày.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </article>
+  </section>
+</main>
+</body>
+</html>

@@ -67,11 +67,22 @@
             </div>
             <div class="filter-actions">
                 <button class="button button-primary" type="submit">Lọc báo cáo</button>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#555;">Định dạng
+                    <select name="export_format" style="padding:6px 8px;border:1px solid #ccd6e0;border-radius:6px;">
+                        <option value="csv">CSV</option>
+                        <option value="xlsx">Excel (.xlsx)</option>
+                    </select>
+                </label>
                 <button class="button button-export" type="submit" name="export" value="csv">↓ Tổng hợp</button>
                 <button class="button button-export" type="submit" name="export" value="vehicles">↓ Đội xe</button>
                 <button class="button button-export" type="submit" name="export" value="trips">↓ Chuyến đi</button>
                 <button class="button button-export" type="submit" name="export" value="orders">↓ Điều động</button>
                 <button class="button button-export" type="submit" name="export" value="costs">↓ Chi phí</button>
+                <button class="button button-export" type="submit" name="export" value="fuel">↓ Nhiên liệu</button>
+                <button class="button button-export" type="submit" name="export" value="repairs">↓ Sửa chữa</button>
+                <button class="button button-export" type="submit" name="export" value="maintenance">↓ Bảo dưỡng</button>
+                <button class="button button-export" type="submit" name="export" value="driver_performance">↓ Hiệu suất lái xe</button>
+                <button class="button button-export" type="submit" name="export" value="summary_pdf">↓ PDF tổng hợp</button>
             </div>
             {% for error in filters_form.non_field_errors %}<small class="field-error form-error">{{ error }}</small>{% endfor %}
         </form>
@@ -140,6 +151,29 @@
                 {% endfor %}
             </article>
         </div>
+
+        <article class="report-panel" style="margin-top:16px;">
+            <div class="panel-heading">
+                <div><h3>Cảnh báo bất thường (ưu tiên thấp)</h3><p>Phát hiện nhanh vượt định mức nhiên liệu và bất thường số km.</p></div>
+                <span class="panel-icon">!</span>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Loại</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+                    <tbody>
+                    {% for a in anomalies %}
+                        <tr>
+                            <td><strong>{{ a.type }}</strong></td>
+                            <td>{{ a.object }}</td>
+                            <td>{{ a.detail }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td class="table-empty" colspan="3">Không phát hiện bất thường trong khoảng lọc hiện tại.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </article>
 
         <article class="report-panel unit-report">
             <div class="panel-heading">
