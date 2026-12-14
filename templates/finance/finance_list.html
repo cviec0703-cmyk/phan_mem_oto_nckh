@@ -40,7 +40,7 @@
         <div class="finance-kpis">
             <article><span class="kpi-icon blue">▰</span><div><small>Tổng nhiên liệu cấp phát</small><strong>{{ total_liters|floatformat:2 }} L</strong></div></article>
             <article><span class="kpi-icon green">◉</span><div><small>Tiêu hao định mức</small><strong>{{ standard_liters|floatformat:2 }} L</strong></div></article>
-            <article><span class="kpi-icon blue">₫</span><div><small>Tiền nhiên liệu cấp phát</small><strong>{{ fuel_cost_total|floatformat:"g" }} đ</strong></div></article>
+            <article><span class="kpi-icon blue">₫</span><div><small>Tiền nhiên liệu cấp phát</small><strong>{{ fuel_cost_total_vnd }}</strong> đ</div></article>
             <article><span class="kpi-icon red">!</span><div><small>Vượt định mức / chi phí khác</small><strong>{{ over_count }} / {{ expense_total|floatformat:"g" }} đ</strong></div></article>
         </div>
         <div class="finance-charts">

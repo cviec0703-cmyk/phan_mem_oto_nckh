@@ -131,6 +131,24 @@ def _filtered_trips(request):
     return trips, filters
 
 
+def _format_vnd(value):
+    """Format number as Vietnamese currency with dots as thousands separators."""
+    try:
+        value = float(value)
+    except (ValueError, TypeError):
+        return value
+    if value < 0:
+        return '-' + _format_vnd(-value)
+    int_part = int(value)
+    s = str(int_part)
+    groups = []
+    while len(s) > 3:
+        groups.append(s[-3:])
+        s = s[:-3]
+    groups.append(s)
+    groups.reverse()
+    return '.'.join(groups)
+
 def _detail_context(request, trip, tab, forms=None, status=200):
     from apps.finance.models import FuelAllocation, FuelStandard
     trip_alerts = UsageAlert.objects.filter(
@@ -139,6 +157,7 @@ def _detail_context(request, trip, tab, forms=None, status=200):
     fuel_allocations = FuelAllocation.objects.filter(trip=trip).select_related('settlement').order_by('-issued_at', '-pk')
     fuel_total_liters = sum((a.liters for a in fuel_allocations), 0)
     fuel_total_cost = sum(((a.liters * a.unit_price) for a in fuel_allocations), 0)
+    fuel_total_cost_vnd = _format_vnd(fuel_total_cost)
     quota = FuelStandard.objects.filter(vehicle_type=trip.vehicle.vehicle_type).order_by('-effective_from', '-pk').first()
     quota_l_per_100km = quota.liters_per_100km if quota else None
     actual_l_per_100km = None
@@ -146,6 +165,7 @@ def _detail_context(request, trip, tab, forms=None, status=200):
     if quota_l_per_100km and trip.distance_km:
         actual_l_per_100km = round((float(fuel_total_liters) / float(trip.distance_km)) * 100, 2)
         over_quota = actual_l_per_100km > float(quota_l_per_100km)
+    
     context = {
         'trip': trip,
         'tab': tab,
@@ -158,8 +178,13 @@ def _detail_context(request, trip, tab, forms=None, status=200):
         'log_form': (forms or {}).get('log', TripLogForm()),
         'attachment_form': (forms or {}).get('attachment', UsageAttachmentForm()),
         'fuel_allocations': fuel_allocations,
+        'over_quota_count': trip_alerts.filter(
+            is_resolved=False
+        ).count() if hasattr(trip_alerts, 'model') else 0,
+        'total_trips_with_alerts': trip_alerts.count(),
         'fuel_total_liters': fuel_total_liters,
         'fuel_total_cost': fuel_total_cost,
+        'fuel_total_cost_vnd': fuel_total_cost_vnd,
         'quota_l_per_100km': quota_l_per_100km,
         'actual_l_per_100km': actual_l_per_100km,
         'over_quota': over_quota,

@@ -1,0 +1,20 @@
+<dialog class="driver-notification-fullscreen" id="driver-notifications-fullscreen"
+        aria-labelledby="driver-notifications-fullscreen-title"
+        data-feed-url="{% url 'driver_notifications_feed' %}"
+        data-read-url="{% url 'driver_notifications_read' %}">
+        <div class="driver-notification-fullscreen-inner">
+            <div class="driver-notification-fullscreen-head">
+                <div>
+                    <h2 id="driver-notifications-fullscreen-title">Thông báo</h2>
+                    <p>Cập nhật từ quản trị/điều phối. Tự động làm mới mỗi 30 giây khi màn hình đang mở.</p>
+                </div>
+                <button type="button" class="driver-account-close" data-driver-notifications-close aria-label="Đóng thông báo">×</button>
+            </div>
+            <div class="driver-notification-fullscreen-actions">
+                <button type="button" class="driver-button secondary" data-driver-notifications-refresh>Làm mới</button>
+                <button type="button" class="driver-button secondary" data-driver-notifications-mark-read>Đánh dấu đã đọc</button>
+            </div>
+            <p class="driver-notification-fullscreen-status" data-driver-notifications-status role="status" hidden></p>
+            <ul class="driver-notification-list" data-driver-notifications-list></ul>
+        </div>
+    </dialog>

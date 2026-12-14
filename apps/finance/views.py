@@ -31,6 +31,25 @@ TAB_NAMES = {
 MONEY_QUANTUM = Decimal('0.01')
 
 
+def _format_vnd(value):
+    """Format number as Vietnamese currency with dots as thousands separators."""
+    try:
+        value = float(value)
+    except (ValueError, TypeError):
+        return value
+    if value < 0:
+        return '-' + _format_vnd(-value)
+    int_part = int(value)
+    s = str(int_part)
+    groups = []
+    while len(s) > 3:
+        groups.append(s[-3:])
+        s = s[:-3]
+    groups.append(s)
+    groups.reverse()
+    return '.'.join(groups)
+
+
 def _is_finance_manager(user):
     return bool(
         user.is_authenticated
@@ -214,6 +233,7 @@ def finance_list(request):
         (allocation.amount for allocation in allocation_records),
         Decimal('0'),
     )
+    fuel_cost_total_vnd = _format_vnd(fuel_cost_total)
     normal_count = sum(row['status'] == FuelSettlement.Status.NORMAL for row in rows)
     assessed_count = sum(row['status'] in (FuelSettlement.Status.NORMAL, FuelSettlement.Status.OVER) for row in rows)
     normal_percent = round(normal_count * 100 / assessed_count, 1) if assessed_count else 0

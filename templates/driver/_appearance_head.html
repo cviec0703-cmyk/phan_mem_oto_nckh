@@ -1,0 +1,17 @@
+<script>
+    (() => {
+        try {
+            const theme = localStorage.getItem('vehicle-driver-theme') || 'system';
+            const textSize = localStorage.getItem('vehicle-driver-text-size') || 'default';
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.dataset.themePreference = theme;
+            document.documentElement.dataset.theme = theme === 'system'
+                ? (prefersDark ? 'dark' : 'light')
+                : theme;
+            document.documentElement.dataset.textSize = textSize;
+        } catch (error) {
+            document.documentElement.dataset.theme = 'light';
+            document.documentElement.dataset.textSize = 'default';
+        }
+    })();
+</script>

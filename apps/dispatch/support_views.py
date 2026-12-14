@@ -65,16 +65,37 @@ def _support_trip(support_request):
     ).select_related('vehicle', 'driver', 'unit').first()
 
 
+def _format_vnd(value):
+    """Format number as Vietnamese currency with dots as thousands separators."""
+    try:
+        value = float(value)
+    except (ValueError, TypeError):
+        return value
+    if value < 0:
+        return '-' + _format_vnd(-value)
+    int_part = int(value)
+    s = str(int_part)
+    groups = []
+    while len(s) > 3:
+        groups.append(s[-3:])
+        s = s[:-3]
+    groups.append(s)
+    groups.reverse()
+    return '.'.join(groups)
+
+
 def _support_costs(support_request):
     trip = _support_trip(support_request)
     fuel_allocations = FuelAllocation.objects.filter(trip=trip) if trip else FuelAllocation.objects.none()
     fuel_total = sum((allocation.amount for allocation in fuel_allocations), Decimal('0'))
     other_total = support_request.other_costs.aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    fuel_total_vnd = _format_vnd(fuel_total)
     return {
         'trip': trip,
         'fuel_allocations': fuel_allocations.select_related('created_by').order_by('issued_at', 'pk'),
         'other_costs': support_request.other_costs.select_related('recorded_by'),
         'fuel_total': fuel_total,
+        'fuel_total_vnd': fuel_total_vnd,
         'other_total': other_total,
         'total': fuel_total + other_total,
     }

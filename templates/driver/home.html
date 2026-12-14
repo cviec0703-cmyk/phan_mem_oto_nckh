@@ -8,18 +8,25 @@
     <meta name="driver-user-id" content="{{ driver_portal_user_id }}">
     <link rel="manifest" href="{% static 'manifest/driver.webmanifest' %}">
     <link rel="icon" href="{% static 'icons/driver-app.svg' %}" type="image/svg+xml">
-    <link rel="stylesheet" href="{% static 'css/driver.css' %}?v=dashboard-2026">
-    <script src="{% static 'js/driver-pwa.js' %}" defer></script>
-    <script src="{% static 'js/driver-gps.js' %}" defer></script>
+    {% include 'driver/_appearance_head.html' %}
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}?v=mobile-p0-2026g">
+    <link rel="stylesheet" href="{% static 'css/driver-p1.css' %}?v=mobile-p2-2026j">
+    <script src="{% static 'js/driver-pwa.js' %}?v=mobile-p0-2026j" defer></script>
+    <script src="{% static 'js/driver-gps.js' %}?v=mobile-p1-2026k" defer></script>
+    <script src="{% static 'js/driver-p1.js' %}?v=mobile-p2-2026j" defer></script>
     <title>Ứng dụng lái xe | {{ system_configuration.system_name }}</title>
 </head>
-<body>
+<body class="{% if trip_cards %}has-sticky-cta{% endif %}">
     <header class="driver-header">
         <a class="driver-brand" href="{% url 'driver_portal' %}">
             <img src="{% static 'icons/driver-app.svg' %}" alt="" width="42" height="42">
             <span><strong>Ứng dụng lái xe</strong><small>{{ driver.unit.name }}</small></span>
         </a>
         <div class="driver-header-actions">
+            <button class="driver-theme-toggle" type="button" data-driver-theme-toggle aria-label="Chuyển chế độ sáng/tối" title="Chuyển chế độ sáng/tối">
+                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"/></svg>
+                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+            </button>
             <button class="driver-notifications" type="button" id="driver-notification-toggle" aria-expanded="false" aria-controls="driver-notification-panel" aria-label="{% if driver_notification_count %}{{ driver_notification_count }} nhiệm vụ cần xem xét{% else %}Không có thông báo mới{% endif %}" title="Thông báo">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
                 <span class="driver-notification-badge" id="driver-notification-badge" {% if not driver_notification_count %}hidden{% endif %}>{{ driver_notification_count|default:0 }}</span>
@@ -43,15 +50,17 @@
                 {% endfor %}
             </div>
         {% endif %}
+        {% include 'driver/_offline_banner.html' %}
         <div class="driver-network-status" data-driver-network-status role="status"></div>
 
         <section class="driver-notification-panel" id="driver-notification-panel" hidden>
             <div class="driver-notification-panel-head">
                 <div>
                     <h2>Thông báo</h2>
-                    <p>Cập nhật từ quản trị/điều phối. Tự động làm mới mỗi 30 giây.</p>
+                    <p>Cập nhật từ quản trị/điều phối. Tự động làm mới mỗi 30 giây khi ứng dụng đang mở.</p>
                 </div>
                 <div class="driver-notification-panel-actions">
+                    <button type="button" class="driver-button secondary" data-driver-open-notifications-fullscreen>Toàn màn hình</button>
                     <button type="button" class="driver-button secondary" id="driver-notification-refresh">Làm mới</button>
                     <button type="button" class="driver-button secondary" id="driver-notification-mark-read">Đánh dấu đã đọc</button>
                 </div>
@@ -88,32 +97,60 @@
                 <circle cx="390" cy="99" r="7" fill="#164b83" stroke="#d9efff" stroke-width="4"/>
                 <path d="M362 42c0-8 7-14 15-14m-12 18c0-5 4-9 9-9" fill="none" stroke="#c0e5ff" stroke-linecap="round" stroke-width="3"/>
             </svg>
-            <a class="driver-button driver-refresh-button" href="{% url 'driver_portal' %}">
+            <a class="driver-button driver-refresh-button" href="{% url 'driver_portal' %}" aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m-4-2a7 7 0 0 1 12-4l3 3M4 14l3 3a7 7 0 0 0 12-4"/></svg>
-                Làm mới dữ liệu
+                <span class="driver-refresh-label">Làm mới dữ liệu</span>
             </a>
         </section>
 
-        <section class="driver-stats" aria-label="Tổng quan hoạt động">
-            <div style="grid-column:1/-1; display:flex; justify-content:flex-end; margin-bottom:4px;">
-                <a class="driver-button secondary" href="{% url 'driver_history' %}" style="text-decoration:none;">Xem lịch sử thao tác</a>
+        {% if trip_cards %}
+            {% with card=trip_cards.0 %}
+            <section class="driver-active-hero" aria-labelledby="driver-active-hero-title">
+                <div class="driver-active-hero-top">
+                    <span class="driver-eyebrow">CHUYẾN HIỆN TẠI</span>
+                    <span class="driver-status active">{{ card.trip.get_status_display }}</span>
+                </div>
+                <h2 id="driver-active-hero-title">{{ card.trip.code }} · {{ card.trip.vehicle.plate_number }}</h2>
+                <p class="driver-active-hero-purpose">{{ card.trip.purpose }}</p>
+                <dl class="driver-active-hero-facts">
+                    <div><dt>Bắt đầu</dt><dd>{{ card.trip.starts_at|date:"H:i · d/m" }}</dd></div>
+                    <div><dt>Km nhận xe</dt><dd>{{ card.trip.km_before|default:"—" }} km</dd></div>
+                    <div><dt>Phương tiện</dt><dd>{{ card.trip.vehicle.vehicle_type }}</dd></div>
+                </dl>
+                <div class="driver-active-hero-actions">
+                    <button class="driver-button primary" type="button" data-driver-action="finish">Cập nhật chuyến</button>
+                    <a class="driver-button secondary" href="{% url 'driver_trip_detail' card.trip.pk %}">Chi tiết chuyến</a>
+                </div>
+            </section>
+            {% endwith %}
+        {% endif %}
+
+        <section class="driver-stats-wrap" aria-label="Tổng quan hoạt động">
+            <div class="driver-stats-head">
+                <span class="driver-stats-title">Tổng quan</span>
+                <a class="driver-stats-history" href="{% url 'driver_history' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v5l3 2"/></svg>
+                    Lịch sử thao tác
+                </a>
             </div>
-            <article class="driver-stat-card">
-                <span class="driver-stat-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5m8 3h-5m-3 8v-5m-8-3h5"/></svg></span>
-                <span class="driver-stat-copy"><span>Nhiệm vụ được giao</span><strong>{{ assigned_order_count }}</strong><small>{{ pending_approval_order_count }} chờ quản lý duyệt · {{ waiting_order_count }} chờ xác nhận · {{ accepted_order_count }} đã nhận</small></span>
-            </article>
-            <article class="driver-stat-card">
-                <span class="driver-stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-                <span class="driver-stat-copy"><span>Đang thực hiện</span><strong>{{ active_trip_count }}</strong><small>Có thể cập nhật thông tin</small></span>
-            </article>
-            <article class="driver-stat-card">
-                <span class="driver-stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10-5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21c0-4 2-6 5-6s5 2 5 6m1-5c1-.7 2-1 4-1 3 0 5 2 5 6"/></svg></span>
-                <span class="driver-stat-copy"><span>Đã hoàn thành</span><strong>{{ completed_trip_count }}</strong><small>Lịch sử chuyến xe</small></span>
-            </article>
-            <article class="driver-stat-card">
-                <span class="driver-stat-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg></span>
-                <span class="driver-stat-copy"><span>Đề xuất đã gửi</span><strong>{{ suggestion_count }}</strong><small>Gửi đến quản trị viên</small></span>
-            </article>
+            <div class="driver-stats">
+                <article class="driver-stat-card">
+                    <span class="driver-stat-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5m8 3h-5m-3 8v-5m-8-3h5"/></svg></span>
+                    <span class="driver-stat-copy"><span class="driver-stat-label"><span class="driver-stat-label-full">Nhiệm vụ được giao</span><span class="driver-stat-label-short">Nhiệm vụ</span></span><strong>{{ assigned_order_count }}</strong><small>{{ pending_approval_order_count }} chờ quản lý duyệt · {{ waiting_order_count }} chờ xác nhận · {{ accepted_order_count }} đã nhận</small></span>
+                </article>
+                <article class="driver-stat-card">
+                    <span class="driver-stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                    <span class="driver-stat-copy"><span class="driver-stat-label"><span class="driver-stat-label-full">Đang thực hiện</span><span class="driver-stat-label-short">Đang chạy</span></span><strong>{{ active_trip_count }}</strong><small>Có thể cập nhật thông tin</small></span>
+                </article>
+                <article class="driver-stat-card">
+                    <span class="driver-stat-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10-5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 21c0-4 2-6 5-6s5 2 5 6m1-5c1-.7 2-1 4-1 3 0 5 2 5 6"/></svg></span>
+                    <span class="driver-stat-copy"><span class="driver-stat-label"><span class="driver-stat-label-full">Đã hoàn thành</span><span class="driver-stat-label-short">Hoàn tất</span></span><strong>{{ completed_trip_count }}</strong><small>Lịch sử chuyến xe</small></span>
+                </article>
+                <article class="driver-stat-card">
+                    <span class="driver-stat-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg></span>
+                    <span class="driver-stat-copy"><span class="driver-stat-label"><span class="driver-stat-label-full">Đề xuất đã gửi</span><span class="driver-stat-label-short">Đề xuất</span></span><strong>{{ suggestion_count }}</strong><small>Gửi đến quản trị viên</small></span>
+                </article>
+            </div>
         </section>
 
         <section class="driver-quick-actions" aria-label="Thao tác nhanh">
@@ -138,7 +175,7 @@
                     <span class="driver-action-icon red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span>
                     <span class="driver-action-copy"><strong>Báo sự cố</strong><small>{% if active_trip_count %}Gửi yêu cầu đến bộ phận kỹ thuật{% else %}Cần có chuyến đang thực hiện{% endif %}</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
                 </button>
-                <a class="driver-action-card" href="#driver-suggestion">
+                <a class="driver-action-card" href="#driver-suggestion" data-driver-open-suggestion>
                     <span class="driver-action-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z"/><path d="m13.5 6.5 4 4M4 21h16"/></svg></span>
                     <span class="driver-action-copy"><strong>Gửi đề xuất</strong><small>Gửi kiến nghị đến quản trị viên</small></span><span class="driver-action-arrow" aria-hidden="true">›</span>
                 </a>
@@ -147,7 +184,8 @@
 
         <section class="driver-drafts" data-driver-drafts hidden>
             <div class="driver-section-heading">
-                <div><h2>Nháp lưu trên thiết bị</h2><p>Khi có mạng, khôi phục nháp, kiểm tra lại rồi gửi.</p></div>
+                <div><h2>Hàng đợi biểu mẫu</h2><p>Nháp chưa gửi được lưu trên thiết bị. Khi có mạng, mở biểu mẫu, kiểm tra lại rồi gửi.</p></div>
+                <span class="driver-draft-count" data-driver-draft-count>0</span>
             </div>
             <ul data-driver-draft-list></ul>
         </section>
@@ -186,7 +224,7 @@
                                 </div>
                             </details>
                             {% if row.approval_pending %}
-                                <p class="driver-note">Nhiệm vụ đang chờ quản lý duyệt. Bạn có thể xác nhận nhận nhiệm vụ sau khi đề nghị được duyệt.</p>
+                                <p class="driver-note">Chờ quản lý duyệt — bạn có thể nhận nhiệm vụ sau khi được duyệt.</p>
                             {% elif driver_assignment.status == "WAITING" %}
                                 <div class="driver-card-actions">
                                     <form method="post" action="{% url 'driver_portal' %}">
@@ -237,10 +275,10 @@
                             {% endif %}
                             {% if row.can_report %}
                                 {% if row.has_pending_report %}
-                                    <p class="driver-note">Báo cáo lý do đã gửi và đang chờ quản lý xem xét. Phân công hiện tại vẫn được giữ nguyên.</p>
+                                    <p class="driver-note">Đã gửi báo cáo, đang chờ quản lý xem xét. Phân công hiện tại vẫn được giữ nguyên.</p>
                                 {% else %}
-                                    <section class="driver-assignment-report">
-                                        <h3>Phản hồi cho quản trị viên</h3>
+                                    <details class="driver-details driver-assignment-report">
+                                        <summary>Báo bận / cần điều chỉnh</summary>
                                         <p class="driver-note">Nếu bạn đang bận, lịch bị trùng hoặc cần báo lý do khác, hãy gửi phản hồi để admin xem xét.</p>
                                         <form class="driver-form" method="post" action="{% url 'driver_portal' %}" data-requires-network>
                                             {% csrf_token %}
@@ -249,7 +287,7 @@
                                             {{ row.report_form.as_p }}
                                             <button class="driver-button warning" type="submit">Gửi phản hồi cho admin</button>
                                         </form>
-                                    </section>
+                                    </details>
                                 {% endif %}
                             {% endif %}
                         </article>
@@ -265,9 +303,12 @@
             </section>
 
             <section class="driver-panel driver-gps-panel" data-driver-gps data-update-url="{% url 'driver_gps_update' %}" aria-labelledby="driver-gps-title">
-                <div class="driver-panel-heading">
-                    <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><div><h2 id="driver-gps-title">Chia sẻ vị trí GPS</h2><p>Chỉ chia sẻ khi bạn chủ động bật và đang có chuyến thực hiện. Có thể dừng bất cứ lúc nào.</p></div></div>
-                </div>
+                <details class="driver-fold" data-driver-fold open>
+                    <summary class="driver-panel-heading driver-fold-summary">
+                        <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><div><h2 id="driver-gps-title">Chia sẻ vị trí GPS</h2><p>Chỉ chia sẻ khi bạn chủ động bật và đang có chuyến thực hiện.</p></div></div>
+                        <svg class="driver-fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <div class="driver-fold-body">
                 <div class="driver-gps-controls">
                     {% if gps_trips %}
                         <label for="driver-gps-trip">Chuyến đang theo dõi</label>
@@ -287,6 +328,23 @@
                         Chưa có chuyến đang thực hiện được phân công; GPS hiện chưa hoạt động.
                     {% endif %}
                 </p>
+                {% if gps_trips %}
+                <div class="driver-gps-live" data-driver-gps-live>
+                    <div class="driver-gps-live-head">
+                        <span class="driver-gps-live-dot" aria-hidden="true"></span>
+                        <div>
+                            <strong data-driver-gps-state>Chưa chia sẻ GPS</strong>
+                            <span data-driver-gps-detail>Bật chia sẻ để gửi vị trí mới nhất đến hệ thống quản trị.</span>
+                        </div>
+                    </div>
+                    <dl class="driver-gps-facts">
+                        <div><dt>Vĩ độ</dt><dd data-driver-gps-lat>—</dd></div>
+                        <div><dt>Kinh độ</dt><dd data-driver-gps-lng>—</dd></div>
+                        <div><dt>Sai số</dt><dd data-driver-gps-accuracy>—</dd></div>
+                        <div><dt>Cập nhật</dt><dd data-driver-gps-time>—</dd></div>
+                    </dl>
+                </div>
+                {% endif %}
                 <svg class="driver-gps-art" viewBox="0 0 240 130" aria-hidden="true">
                     <path d="M0 117h240M27 117V87h18v30m8 0V70h24v47m8 0V92h19v25m11 0V61h28v56m9 0V82h21v35m8 0V72h23v45" fill="#a9d2fb" opacity=".3"/>
                     <path d="m145 81 8-20c2-4 5-6 10-6h27c6 0 10 3 13 8l9 18h6c4 0 6 3 6 7v8h-9a9 9 0 0 1-18 0h-38a9 9 0 0 1-18 0h-7v-9c0-3 3-6 11-6Z" fill="#2784df"/>
@@ -294,6 +352,8 @@
                     <path d="M172 52c0-7 6-12 13-12m-10 18c0-4 3-7 7-7" fill="none" stroke="#51a9ff" stroke-linecap="round" stroke-width="3"/>
                     <path d="M112 48c-7-11-17-2-11 6l11 15 11-15c6-8-4-17-11-6Z" fill="#0878ef"/><circle cx="112" cy="52" r="3" fill="#dceeff"/>
                 </svg>
+                    </div>
+                </details>
             </section>
         </div>
 
@@ -302,13 +362,14 @@
                 <div class="driver-panel-heading">
                     <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2 id="recent-trips-title">Chuyến gần đây</h2></div></div>
                 </div>
-                <div class="driver-recent-list">
+                <div class="driver-recent-list" data-driver-limited-list>
                     {% for row in completed_trip_rows %}
                         {% with trip=row.trip %}
                         <article class="driver-recent-row driver-recent-row-with-action">
                             <div class="driver-recent-main">
                                 <strong>{{ trip.code }} · {{ trip.vehicle.plate_number }}</strong>
                                 <span>{{ trip.starts_at|date:"d/m/Y H:i" }} · {{ trip.distance_km }} km</span>
+                                <a class="driver-recent-detail-link" href="{% url 'driver_trip_detail' trip.pk %}">Chi tiết chuyến</a>
                             </div>
                             {% if row.already_assessed %}
                                 <span class="driver-note">Đã gửi đánh giá</span>
@@ -329,6 +390,9 @@
                     {% empty %}
                         <div class="driver-empty driver-recent-empty"><strong>Chưa có chuyến hoàn thành</strong><p>Lịch sử chuyến xe đã hoàn thành sẽ hiển thị tại đây.</p></div>
                     {% endfor %}
+                    {% if completed_trip_rows|length > 3 %}
+                        <button type="button" class="driver-link-button" data-driver-expand-list>Xem tất cả {{ completed_trip_rows|length }} chuyến</button>
+                    {% endif %}
                 </div>
             </section>
 
@@ -338,33 +402,54 @@
                 </div>
                 <div class="driver-suggestion-grid">
                     <article class="driver-suggestion-form-card">
-                        <h3>Gửi đề xuất mới</h3>
-                        <form class="driver-form" method="post" data-offline-form data-driver-form-id="suggestion-new" data-draft-title="Đề xuất gửi quản trị viên">
-                            {% csrf_token %}
-                            <input type="hidden" name="action" value="submit_suggestion">
-                            {{ suggestion_form.as_p }}
-                            <button class="driver-button primary" type="submit">Gửi đề xuất mới</button>
-                        </form>
+                        <details class="driver-suggestion-compose" data-driver-fold open>
+                            <summary class="driver-suggestion-compose-summary">
+                                <h3>Gửi đề xuất mới</h3>
+                                <svg class="driver-fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </summary>
+                            <form class="driver-form" method="post" data-offline-form data-driver-form-id="suggestion-new" data-draft-title="Đề xuất gửi quản trị viên">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="submit_suggestion">
+                                {{ suggestion_form.as_p }}
+                                <button class="driver-button primary" type="submit">Gửi đề xuất mới</button>
+                            </form>
+                        </details>
                     </article>
-                    <article class="driver-suggestion-history">
-                        <h3>Đề xuất đã gửi</h3>
-                        {% for suggestion in suggestions %}
-                            <div class="driver-suggestion-item">
-                                <div class="driver-card-heading">
-                                    <strong>{{ suggestion.title }}</strong>
-                                    <span class="driver-status {{ suggestion.status|lower }}">{{ suggestion.get_status_display }}</span>
+                    <article class="driver-suggestion-history" data-driver-limited-list>
+                        <!-- Load first 5 suggestions initially -->
+                        <div class="driver-suggestion-list-loader" id="driver-suggestion-list-initial">
+                            {% for suggestion in suggestions|slice:":5" %}
+                                <div class="driver-suggestion-item">
+                                    <div class="driver-card-heading">
+                                        <strong>{{ suggestion.title }}</strong>
+                                        <span class="driver-status {{ suggestion.status|lower }}">{{ suggestion.get_status_display }}</span>
+                                    </div>
+                                    <small>{{ suggestion.get_category_display }} · {{ suggestion.created_at|date:"d/m/Y H:i" }}</small>
+                                    {% if suggestion.dispatch_order %}<small>Nhiệm vụ: {{ suggestion.dispatch_order.code }}</small>{% endif %}
+                                    <p>{{ suggestion.description }}</p>
+                                    {% if suggestion.admin_response %}<div class="driver-admin-response"><strong>Phản hồi quản trị:</strong> {{ suggestion.admin_response }}</div>{% endif %}
                                 </div>
-                                <small>{{ suggestion.get_category_display }} · {{ suggestion.created_at|date:"d/m/Y H:i" }}</small>
-                                {% if suggestion.dispatch_order %}<small>Nhiệm vụ: {{ suggestion.dispatch_order.code }}</small>{% endif %}
-                                <p>{{ suggestion.description }}</p>
-                                {% if suggestion.admin_response %}<div class="driver-admin-response"><strong>Phản hồi quản trị:</strong> {{ suggestion.admin_response }}</div>{% endif %}
-                            </div>
-                        {% empty %}
-                            <p class="driver-note">Bạn chưa gửi đề xuất nào.</p>
-                        {% endfor %}
+                            {% endfor %}
+                        </div>
+                        
+                        <!-- Pagination controls -->
+                        <div class="driver-suggestion-pagination" style="display: none; margin-top: 12px;">
+                            <button type="button" class="driver-link-button small" id="driver-suggestion-load-more" data-page="2" data-page-size="5">
+                                Xem thêm {{ suggestions|length|default:0 }} đề xuất
+                            </button>
+                            <span id="driver-suggestion-load-error" style="color: #666; display: inline-block; font-size: 12px; margin-left: 8px;">Lỗi tải dữ liệu</span>
+                        </div>
+                        
+                        <!-- Hidden pagination data -->
+                        <input type="hidden" id="driver-suggestion-total" value="{{ suggestions|length }}">
+                        <input type="hidden" id="driver-suggestion-page-current" value="1">
                     </article>
-                </div>
-            </section>
+                    
+                    <!-- AJAX loader for suggestions -->
+                    <div id="driver-suggestion-ajax-loader" style="text-align: center; margin: 16px 0; display: none;">
+                        <span>Đang tải đề xuất...</span>
+                        <div class="driver-spinner-small" style="width: 20px; height: 20px; margin: 0 auto;"></div>
+                    </div>
         </div>
 
         <section class="driver-section driver-active-trips" id="active-trips">
@@ -384,7 +469,10 @@
                             <div><dt>Km khi nhận xe</dt><dd>{{ card.trip.km_before|default:"Chưa ghi nhận" }} km</dd></div>
                         </dl>
                         <div class="driver-card-actions" aria-label="Thao tác chuyến">
-                            {% if card.trip.dispatch_order_id %}<button class="driver-button primary" type="button" data-driver-action="finish">Cập nhật chuyến</button>{% endif %}
+                            <a class="driver-button secondary" href="{% url 'driver_trip_detail' card.trip.pk %}">Chi tiết</a>
+                            {% if card.trip.dispatch_order_id %}
+                                <button class="driver-button primary" type="button" data-driver-action="finish">Cập nhật chuyến</button>
+                            {% endif %}
                             <button class="driver-button secondary" type="button" data-driver-action="fuel">Nhiên liệu</button>
                             <button class="driver-button secondary" type="button" data-driver-action="issue">Báo sự cố</button>
                             <button class="driver-button secondary" type="button" data-driver-action="receipt">Nộp chứng từ</button>
@@ -460,12 +548,51 @@
 
         <footer class="driver-footer">Ứng dụng dành cho lái xe · Dữ liệu đồng bộ với hệ thống quản lý phương tiện</footer>
     </main>
+
+    {% if trip_cards %}
+        <div class="driver-sticky-cta" data-sticky-cta>
+            <div class="driver-sticky-cta-copy">
+                <small>Đang thực hiện</small>
+                <strong>{{ trip_cards.0.trip.code }} · {{ trip_cards.0.trip.vehicle.plate_number }}</strong>
+            </div>
+            <button class="driver-button primary" type="button" data-driver-action="finish">Cập nhật chuyến</button>
+        </div>
+    {% endif %}
+
+    <nav class="driver-bottom-nav" aria-label="Điều hướng ứng dụng lái xe">
+        <a href="{% url 'driver_portal' %}" class="active" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10"/></svg>
+            <span>Trang chủ</span>
+        </a>
+        <a href="#assigned-orders">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            <span>Chuyến</span>
+        </a>
+        <a href="#active-trips">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.3-5.7L20 8"/><path d="M20 3v5h-5"/></svg>
+            <span>Cập nhật</span>
+        </a>
+        <button type="button" data-driver-open-notifications-fullscreen>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            <span>Thông báo</span>
+            <em class="driver-bottom-nav-badge" data-driver-nav-badge {% if not driver_notification_count %}hidden{% endif %}>{{ driver_notification_count|default:0 }}</em>
+        </button>
+        <button type="button" data-driver-open-account>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3-7 8-7s8 3 8 7"/></svg>
+            <span>Tôi</span>
+        </button>
+    </nav>
+
+    {% include 'driver/_account_dialog.html' %}
+    {% include 'driver/_notifications_fullscreen.html' %}
+
     <script>
     (() => {
         const toggle = document.getElementById('driver-notification-toggle');
         const panel = document.getElementById('driver-notification-panel');
         const list = document.getElementById('driver-notification-list');
         const badge = document.getElementById('driver-notification-badge');
+        const navBadge = document.querySelector('[data-driver-nav-badge]');
         const refreshBtn = document.getElementById('driver-notification-refresh');
         const markReadBtn = document.getElementById('driver-notification-mark-read');
         if (!toggle || !panel || !list || !badge) return;
@@ -513,10 +640,18 @@
                 badge.hidden = false;
                 badge.textContent = String(count);
                 toggle.setAttribute('aria-label', count + ' thông báo mới');
+                if (navBadge) {
+                    navBadge.hidden = false;
+                    navBadge.textContent = String(count);
+                }
             } else {
                 badge.hidden = true;
                 badge.textContent = '0';
                 toggle.setAttribute('aria-label', 'Không có thông báo mới');
+                if (navBadge) {
+                    navBadge.hidden = true;
+                    navBadge.textContent = '0';
+                }
             }
         }
         async function refresh() {
@@ -552,11 +687,211 @@
         });
         if (refreshBtn) refreshBtn.addEventListener('click', refresh);
         if (markReadBtn) markReadBtn.addEventListener('click', markRead);
-        // Poll for near-real-time updates
-        setInterval(refresh, 30000);
-        // initial refresh to sync badge
+        // Chỉ làm mới khi ứng dụng đang mở để tiết kiệm pin và dữ liệu.
+        let pollTimer = null;
+        function startPolling() {
+            if (pollTimer) return;
+            pollTimer = setInterval(refresh, 30000);
+        }
+        function stopPolling() {
+            if (!pollTimer) return;
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopPolling();
+            } else {
+                refresh();
+                startPolling();
+            }
+        });
+        startPolling();
         refresh();
     })();
+    </script>
+    <script>
+    (() => {
+        const nav = document.querySelector('.driver-bottom-nav');
+        const navLinks = nav ? Array.from(nav.querySelectorAll('a')) : [];
+        function setActive(link) {
+            navLinks.forEach((item) => {
+                const active = item === link;
+                item.classList.toggle('active', active);
+                if (active) item.setAttribute('aria-current', 'page');
+                else item.removeAttribute('aria-current');
+            });
+        }
+        navLinks.forEach((link) => link.addEventListener('click', () => setActive(link)));
+
+        const notificationButton = document.querySelector('[data-driver-open-notifications]');
+        if (notificationButton) {
+            notificationButton.addEventListener('click', () => {
+                const toggle = document.getElementById('driver-notification-toggle');
+                const panel = document.getElementById('driver-notification-panel');
+                if (toggle && panel && panel.hidden) toggle.click();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                navLinks.forEach((item) => item.classList.remove('active'));
+                notificationButton.classList.add('active');
+            });
+        }
+
+        const accountButton = document.querySelector('[data-driver-open-account]');
+        const accountDialog = document.getElementById('driver-account-dialog');
+        if (accountButton && accountDialog) {
+            accountButton.addEventListener('click', () => {
+                if (typeof accountDialog.showModal === 'function') accountDialog.showModal();
+                else accountDialog.setAttribute('open', '');
+                navLinks.forEach((item) => item.classList.remove('active'));
+                accountButton.classList.add('active');
+            });
+            accountDialog.addEventListener('click', (event) => {
+                if (event.target === accountDialog) accountDialog.close();
+            });
+            accountDialog.addEventListener('close', () => accountButton.classList.remove('active'));
+        }
+
+        // Xem trước ảnh ngay trên điện thoại trước khi gửi.
+        document.querySelectorAll('input[type="file"]').forEach((input) => {
+            const accept = (input.getAttribute('accept') || '').toLowerCase();
+            if (!accept.includes('image')) return;
+            const preview = document.createElement('div');
+            preview.className = 'driver-image-preview';
+            preview.hidden = true;
+            input.insertAdjacentElement('afterend', preview);
+            let urls = [];
+            input.addEventListener('change', () => {
+                urls.forEach((url) => URL.revokeObjectURL(url));
+                urls = [];
+                preview.replaceChildren();
+                const files = Array.from(input.files || [])
+                    .filter((file) => file.type.startsWith('image/'))
+                    .slice(0, 6);
+                if (!files.length) {
+                    preview.hidden = true;
+                    return;
+                }
+                files.forEach((file) => {
+                    const url = URL.createObjectURL(file);
+                    urls.push(url);
+                    const item = document.createElement('figure');
+                    const image = document.createElement('img');
+                    image.src = url;
+                    image.alt = file.name;
+                    image.loading = 'lazy';
+                    const caption = document.createElement('figcaption');
+                    caption.textContent = file.name;
+                    item.append(image, caption);
+                    preview.append(item);
+                });
+                preview.hidden = false;
+            });
+        });
+    })();
+    </script>
+    <script>
+    (() => {
+        const cta = document.querySelector('[data-sticky-cta]');
+        const active = document.getElementById('active-trips');
+        const panel = document.getElementById('driver-notification-panel');
+        if (!cta || !active) return;
+        function updateStickyCta() {
+            const panelOpen = Boolean(panel && !panel.hidden);
+            const activeTop = active.getBoundingClientRect().top;
+            const show = !panelOpen && window.scrollY > 160 && activeTop > window.innerHeight * 0.55;
+            cta.classList.toggle('is-hidden', !show);
+        }
+        let ctaTimer = null;
+        function scheduleStickyCtaUpdate() {
+            updateStickyCta();
+            window.clearTimeout(ctaTimer);
+            ctaTimer = window.setTimeout(updateStickyCta, 200);
+        }
+        updateStickyCta();
+        const notifyToggle = document.getElementById('driver-notification-toggle');
+        if (notifyToggle) {
+            notifyToggle.addEventListener('click', () => window.setTimeout(updateStickyCta, 0));
+        }
+        window.addEventListener('scroll', scheduleStickyCtaUpdate, {passive: true});
+        window.addEventListener('scrollend', updateStickyCta);
+        window.addEventListener('resize', updateStickyCta);
+    })();
+    </script>
+    <!-- AJAX pagination for suggestions -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const loader = document.getElementById('driver-suggestion-ajax-loader');
+        const loadMore = document.getElementById('driver-suggestion-load-more');
+        const initialList = document.getElementById('driver-suggestion-list-initial');
+        const pagination = document.querySelector('.driver-suggestion-pagination');
+        const totalInput = document.getElementById('driver-suggestion-total');
+        const currentPageInput = document.getElementById('driver-suggestion-page-current');
+        const loadError = document.getElementById('driver-suggestion-load-error');
+        
+        let currentPage = parseInt(currentPageInput.value);
+        const pageSize = 5;
+        const total = parseInt(totalInput.value);
+        
+        if (total <= pageSize) {
+            // Hide pagination if all suggestions fit in first page
+            pagination.style.display = 'none';
+            return;
+        }
+        
+        loadMore.addEventListener('click', function() {
+            currentPage++;
+            currentPageInput.value = currentPage;
+            loadMore.style.display = 'none';
+            loader.style.display = 'block';
+            
+            fetch('/driver/api/suggestions-list/?page=' + currentPage + '&page_size=' + pageSize, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                loader.style.display = 'none';
+                
+                if (data.ok && data.suggestions.length > 0) {
+                    // Append new suggestions to the list
+                    const suggestionList = document.getElementById('driver-suggestion-list-initial');
+                    
+                    data.suggestions.forEach(function(suggestion) {
+                        const div = document.createElement('div');
+                        div.className = 'driver-suggestion-item';
+                        div.innerHTML = `
+                            <div class="driver-card-heading">
+                                <strong>${suggestion.title}</strong>
+                                <span class="driver-status ${suggestion.status.toLowerCase()}">${suggestion.get_status_display || suggestion.status}</span>
+                            </div>
+                            <small>${suggestion.category} · ${suggestion.created_at}</small>
+                            {% if suggestion.dispatch_order %}<small>Nhiệm vụ: ${suggestion.dispatch_order.code}</small>{% endif %}
+                            <p>${suggestion.description}</p>
+                            ${suggestion.admin_response ? `<div class="driver-admin-response"><strong>Phản hồi quản trị:</strong> ${suggestion.admin_response}</div>` : ''}
+                        `;
+                        suggestionList.appendChild(div);
+                    });
+                    
+                    // Show load more button if there are more pages
+                    if (data.has_next) {
+                        loadMore.style.display = 'inline-block';
+                    } else {
+                        loadMore.style.display = 'none';
+                        loadError.style.display = 'none';
+                    }
+                } else {
+                    loadError.style.display = 'inline';
+                    loadMore.style.display = 'none';
+                }
+            })
+            .catch(function(error) {
+                loader.style.display = 'none';
+                loadError.style.display = 'inline';
+                loadMore.style.display = 'inline-block';
+            });
+        });
+    });
     </script>
 </body>
 </html>

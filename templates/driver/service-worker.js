@@ -1,11 +1,13 @@
 {% load static %}
-const CACHE_NAME = 'vehicle-driver-pwa-v4';
-const OFFLINE_URL = '/offline/';
+const CACHE_NAME = 'vehicle-driver-pwa-v27';
+const OFFLINE_URL = '/driver/offline/';
 const PRECACHE_URLS = [
     OFFLINE_URL,
     '{% static "css/driver.css" %}',
+    '{% static "css/driver-p1.css" %}',
     '{% static "js/driver-pwa.js" %}',
     '{% static "js/driver-gps.js" %}',
+    '{% static "js/driver-p1.js" %}',
     '{% static "icons/driver-app.svg" %}',
     '{% static "manifest/driver.webmanifest" %}',
 ];

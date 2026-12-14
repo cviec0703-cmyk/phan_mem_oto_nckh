@@ -6,15 +6,46 @@
     const stopButton = panel.querySelector('[data-driver-gps-stop]');
     const tripSelect = panel.querySelector('[data-driver-gps-trip]');
     const status = panel.querySelector('[data-driver-gps-status]');
-    const endpoint = panel.dataset.updateUrl;
-    const minimumInterval = 15000;
-    let watchId = null;
-    let sessionId = null;
-    let sharing = false;
-    let requestInFlight = false;
-    let pendingPosition = null;
-    let sendTimer = null;
-    let lastSentAt = 0;
+        const live = panel.querySelector('[data-driver-gps-live]');
+        const liveState = panel.querySelector('[data-driver-gps-state]');
+        const liveDetail = panel.querySelector('[data-driver-gps-detail]');
+        const liveLat = panel.querySelector('[data-driver-gps-lat]');
+        const liveLng = panel.querySelector('[data-driver-gps-lng]');
+        const liveAccuracy = panel.querySelector('[data-driver-gps-accuracy]');
+        const liveTime = panel.querySelector('[data-driver-gps-time]');
+        const endpoint = panel.dataset.updateUrl;
+        const minimumInterval = 15000;
+        let watchId = null;
+        let sessionId = null;
+        let sharing = false;
+        let requestInFlight = false;
+        let pendingPosition = null;
+        let sendTimer = null;
+        let lastSentAt = 0;
+        let lastPosition = null;
+
+        function renderLive(state, detail, coords) {
+            if (!live) return;
+            live.classList.toggle('is-sharing', Boolean(coords && sharing));
+            if (liveState) liveState.textContent = state;
+            if (liveDetail) liveDetail.textContent = detail;
+            if (coords) {
+                lastPosition = coords;
+                if (liveLat) liveLat.textContent = Number(coords.latitude).toFixed(6);
+                if (liveLng) liveLng.textContent = Number(coords.longitude).toFixed(6);
+                if (liveAccuracy) {
+                    liveAccuracy.textContent = Number.isFinite(coords.accuracy)
+                        ? `±${Math.round(coords.accuracy)} m`
+                        : '—';
+                }
+                if (liveTime) liveTime.textContent = new Date().toLocaleTimeString('vi-VN');
+            } else {
+                if (liveLat) liveLat.textContent = '—';
+                if (liveLng) liveLng.textContent = '—';
+                if (liveAccuracy) liveAccuracy.textContent = '—';
+                if (liveTime) liveTime.textContent = '—';
+            }
+        }
 
     function showStatus(message, kind = '') {
         status.textContent = message;
@@ -29,11 +60,13 @@
     }
 
     function readCsrfToken() {
-        const cookie = document.cookie
-            .split('; ')
-            .find((value) => value.startsWith('driver_csrftoken='));
-        return cookie ? decodeURIComponent(cookie.slice('driver_csrftoken='.length)) : '';
-    }
+            const formToken = document.querySelector('input[name="csrfmiddlewaretoken"]');
+            if (formToken && formToken.value) return formToken.value;
+            const cookie = document.cookie
+                .split('; ')
+                .find((value) => value.startsWith('driver_csrftoken='));
+            return cookie ? decodeURIComponent(cookie.slice('driver_csrftoken='.length)) : '';
+        }
 
     function makeSessionId() {
         if (window.crypto && window.crypto.randomUUID) {
@@ -124,11 +157,12 @@
                 accuracy_m: coordinates.accuracy,
             });
             if (sharing) {
-                const accuracy = Number.isFinite(coordinates.accuracy)
-                    ? ` · sai số khoảng ±${Math.round(coordinates.accuracy)} m`
-                    : '';
-                showStatus(`Đang chia sẻ GPS · cập nhật ${new Date(result.recorded_at).toLocaleTimeString('vi-VN')}${accuracy}.`);
-            }
+                            const accuracy = Number.isFinite(coordinates.accuracy)
+                                ? ` · sai số khoảng ±${Math.round(coordinates.accuracy)} m`
+                                : '';
+                            showStatus(`Đang chia sẻ GPS · cập nhật ${new Date(result.recorded_at).toLocaleTimeString('vi-VN')}${accuracy}.`);
+                            renderLive('Đang chia sẻ GPS', `Đã cập nhật ${new Date(result.recorded_at).toLocaleTimeString('vi-VN')}${accuracy}.`, coordinates);
+                        }
         } catch (error) {
             console.error('Không thể gửi vị trí GPS:', error);
             showStatus(error.message, 'error');
@@ -162,10 +196,11 @@
         }
 
         sessionId = makeSessionId();
-        sharing = true;
-        lastSentAt = 0;
-        setControls(true);
-        showStatus('Đang yêu cầu quyền truy cập vị trí của thiết bị…');
+                sharing = true;
+                lastSentAt = 0;
+                setControls(true);
+                renderLive('Đang yêu cầu quyền', 'Đang truy cập vị trí thiết bị...', null);
+                showStatus('Đang yêu cầu quyền truy cập vị trí của thiết bị…');
         try {
             watchId = navigator.geolocation.watchPosition(
                 queuePosition,
@@ -195,9 +230,10 @@
         const stoppedSessionId = sessionId;
         stopLocally();
         if (!stoppedSessionId) {
-            showStatus('Đã dừng chia sẻ GPS trên thiết bị.');
-            return;
-        }
+                    renderLive('Đã dừng chia sẻ', 'Đã dừng trên thiết bị. Vị trí cuối được giữ để tham chiếu.', lastPosition);
+                    showStatus('Đã dừng chia sẻ GPS trên thiết bị.');
+                    return;
+                }
         try {
             await sendRequest({ action: 'stop', session_id: stoppedSessionId });
             showStatus('Đã dừng chia sẻ GPS; vị trí hiện tại đã được xóa khỏi bản đồ quản trị.');
@@ -205,8 +241,9 @@
             console.error('Không thể xác nhận dừng chia sẻ GPS:', error);
             showStatus(`Đã dừng GPS trên thiết bị nhưng chưa xác nhận được với máy chủ: ${error.message}`, 'error');
         } finally {
-            sessionId = null;
-        }
+                    sessionId = null;
+                    renderLive('Đã dừng chia sẻ', 'Đã dừng chia sẻ GPS; vị trí hiện tại đã được xóa khỏi bản đồ quản trị.', lastPosition);
+                }
     }
 
     startButton.addEventListener('click', startSharing);

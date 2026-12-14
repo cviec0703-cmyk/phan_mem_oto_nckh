@@ -23,13 +23,17 @@ class DriverFuelEntryForm(forms.Form):
         label='Ngày đổ nhiên liệu',
         widget=forms.DateInput(attrs={'type': 'date'}),
     )
-    km = forms.IntegerField(min_value=0, label='Số km hiện tại')
+    km = forms.IntegerField(
+        min_value=0,
+        label='Số km hiện tại',
+        widget=forms.NumberInput(attrs={'inputmode': 'numeric'}),
+    )
     liters = forms.DecimalField(
         min_value=0.01,
         max_digits=10,
         decimal_places=2,
         label='Số lít',
-        widget=forms.NumberInput(attrs={'step': '0.01'}),
+        widget=forms.NumberInput(attrs={'step': '0.01', 'inputmode': 'decimal'}),
     )
     unit_price = forms.DecimalField(
         min_value=0,
@@ -37,7 +41,7 @@ class DriverFuelEntryForm(forms.Form):
         decimal_places=2,
         initial=25000,
         label='Đơn giá mỗi lít (VNĐ)',
-        widget=forms.NumberInput(attrs={'step': '0.01'}),
+        widget=forms.NumberInput(attrs={'step': '0.01', 'inputmode': 'numeric'}),
     )
     document_number = forms.CharField(
         max_length=100,
@@ -85,7 +89,10 @@ class DriverIssueForm(forms.Form):
     evidence = forms.FileField(
         required=False,
         label='Ảnh sự cố (không bắt buộc)',
-        widget=forms.ClearableFileInput(attrs={'accept': '.jpg,.jpeg,.png'}),
+        widget=forms.ClearableFileInput(attrs={
+            'accept': '.jpg,.jpeg,.png,image/jpeg,image/png',
+            'capture': 'environment',
+        }),
     )
 
     def __init__(self, *args, **kwargs):
@@ -143,7 +150,9 @@ class DriverReceiptForm(forms.Form):
     )
     file = forms.FileField(
         label='Tệp chứng từ (JPG/PNG/PDF, tối đa 5MB)',
-        widget=forms.FileInput(attrs={'accept': '.jpg,.jpeg,.png,.pdf,application/pdf,image/jpeg,image/png'}),
+        widget=forms.FileInput(attrs={
+            'accept': '.jpg,.jpeg,.png,.pdf,application/pdf,image/jpeg,image/png',
+        }),
     )
 
     def __init__(self, *args, **kwargs):
@@ -276,13 +285,15 @@ class DriverTripStartForm(forms.Form):
         label='Ghi chú tình trạng xe khi nhận',
         widget=forms.Textarea(attrs={
             'rows': 3,
-            'placeholder': 'Ví dụ: Đèn phanh hơi mờ, lốp trước hơi réduire áp suất, nước mát đủ.',
+            'placeholder': 'Ví dụ: Đèn phanh hơi mờ, lốp trước hơi non hơi, nước mát đủ.',
         }),
     )
     condition_images = MultipleFileField(
         required=False,
         label='Ảnh tình trạng xe nhận (không bắt buộc)',
-        widget=forms.FileInput(attrs={'accept': '.jpg,.jpeg,.png,image/jpeg,image/png'}),
+        widget=forms.FileInput(attrs={
+            'accept': '.jpg,.jpeg,.png,image/jpeg,image/png',
+        }),
     )
 
     def __init__(self, *args, minimum_km=0, **kwargs):

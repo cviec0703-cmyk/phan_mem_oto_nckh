@@ -85,13 +85,13 @@
                 <p style="margin:0 0 8px;color:#666;font-size:13px;">So sánh nhiên liệu thực tế của chuyến với định mức xe. Ngưỡng cảnh báo: vượt định mức chuẩn (có thể cấu hình thêm theo kỳ).</p>
                 <dl class="usage-definition-list">
                     <dt>Tổng nhiên liệu chuyến</dt><dd>{{ fuel_total_liters }} lít</dd>
-                    <dt>Tổng chi phí nhiên liệu</dt><dd>{{ fuel_total_cost|floatformat:0 }} VNĐ</dd>
+                    <dt>Tổng chi phí nhiên liệu</dt><dd>{{ fuel_total_cost_vnd }} VNđ</dd>
                     <dt>Định mức xe</dt><dd>{% if quota_l_per_100km %}{{ quota_l_per_100km }} lít/100km{% else %}<span style="color:#888;">Chưa cấu hình định mức</span>{% endif %}</dd>
                     <dt>Thực tế (chuyến)</dt><dd>{% if actual_l_per_100km %}{{ actual_l_per_100km }} lít/100km{% else %}<span style="color:#888;">Chưa đủ dữ liệu (cần km và nhiên liệu)</span>{% endif %}</dd>
                     <dt>Cảnh báo</dt><dd>{% if over_quota %}<span style="color:#c0392b;font-weight:700;">Vượt định mức</span>{% elif actual_l_per_100km %}<span style="color:#0a7a3a;font-weight:700;">Trong định mức</span>{% else %}—{% endif %}</dd>
+                    <dt>Tổng cảnh báo vượt định mức</dt><dd>{{ over_quota_count }} chuyến</dd>
+                    <dt>Tổng số chuyến có đề xuất</dt><dd>{{ total_trips_with_alerts }} chuyến</dd>
                 </dl>
-                <div class="table-scroll" style="margin-top:10px;">
-                    <table class="trip-table">
                         <thead><tr><th>Mã cấp phát</th><th>Ngày</th><th>Km</th><th>Lít</th><th>Đơn giá</th><th>Thành tiền</th><th>Quyết toán</th></tr></thead>
                         <tbody>
                         {% for a in fuel_allocations %}
@@ -111,6 +111,7 @@
                     </table>
                 </div>
             </section>
+            
         {% elif tab == 'attachments' %}
             <section class="usage-panel">
                 <h2>Tài liệu chuyến đi / Chứng từ</h2>

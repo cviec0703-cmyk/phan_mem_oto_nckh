@@ -83,6 +83,9 @@ INSTALLED_APPS = [
     'apps.reporting',
 ]
 
+# Custom admin site for transportation management
+DEFAULT_ADMIN_SITE = 'apps.accounts.custom_admin.transportation_admin_site'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -94,7 +97,9 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-ROOT_URLCONF = 'vehicle_management.urls'
+# Cho phép chạy trang tài xế ở cổng riêng (8001) thông qua biến môi trường.
+# Mặc định (admin + toàn hệ thống): vehicle_management.urls
+ROOT_URLCONF = os.getenv('DJANGO_ROOT_URLCONF', 'vehicle_management.urls')
 
 TEMPLATES = [
     {

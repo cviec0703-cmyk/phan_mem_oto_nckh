@@ -331,7 +331,7 @@ class DriverPortalTests(TestCase):
         )
         self.assertContains(
             self.client.get(reverse('driver_service_worker')),
-            'vehicle-driver-pwa-v4',
+            "const CACHE_NAME = 'vehicle-driver-pwa-",
         )
         self.assertContains(
             self.client.get(reverse('driver_service_worker')),
@@ -339,7 +339,15 @@ class DriverPortalTests(TestCase):
         )
         self.assertContains(
             self.client.get(reverse('driver_service_worker')),
+            '/static/css/driver-p1.css',
+        )
+        self.assertContains(
+            self.client.get(reverse('driver_service_worker')),
             '/static/js/driver-gps.js',
+        )
+        self.assertContains(
+            self.client.get(reverse('driver_service_worker')),
+            '/static/js/driver-p1.js',
         )
         self.assertEqual(
             self.client.get(reverse('driver_offline')).status_code,
@@ -412,9 +420,9 @@ class DriverPortalTests(TestCase):
         self.assertContains(page, order.code)
         self.assertContains(page, 'Chờ quản lý duyệt')
         self.assertContains(page, '1 nhiệm vụ cần xem xét')
-        self.assertContains(page, 'Bạn có thể xác nhận nhận nhiệm vụ sau khi đề nghị được duyệt.')
+        self.assertContains(page, 'bạn có thể nhận nhiệm vụ sau khi được duyệt.')
         self.assertContains(page, 'Xem chi tiết chuyến')
-        self.assertContains(page, 'Phản hồi cho quản trị viên')
+        self.assertContains(page, 'Báo bận / cần điều chỉnh')
         self.assertContains(page, 'name="reason"')
         self.assertContains(page, 'Gửi phản hồi cho admin')
         self.assertNotContains(page, 'accept_assignment')
@@ -478,7 +486,7 @@ class DriverPortalTests(TestCase):
         ).exists())
         self.assertContains(
             self.client.get(reverse('driver_portal')),
-            'Báo cáo lý do đã gửi và đang chờ quản lý xem xét.',
+            'Đã gửi báo cáo, đang chờ quản lý xem xét.',
         )
 
         duplicate = self.client.post(reverse('driver_portal'), {

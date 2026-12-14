@@ -38,6 +38,19 @@ class VehicleTripAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+    actions = ['chuyen_xe_chay', 'dang_ky_draft', 'xac_nhat_hoan_thanh', 'xac_nhat_qua_han', 'xac_nhat_tam_dung']
+
+    def chuyen_xe_chay(self, request, queryset):
+        """Hành động: Đánh dấu chuyến đang chay."""
+        updated = queryset.update(status=VehicleTrip.Status.IN_PROGRESS)
+        self.message_user(request, f'{updated} chuyến đã được đánh dấu là ĐANG THỰC HIỆN.')
+    chuyen_xe_chay.short_description = 'Đang chay'
+
+    def dang_ky_draft(self, request, queryset):
+        """Hành động: Lưu làm draft."""
+        self.message_user(request, f'{queryset.count()} chuyến được lưu làm draft.')
+    dang_ky_draft.short_description = 'Làm draft'
+
 
 @admin.register(UsageAlert)
 class UsageAlertAdmin(admin.ModelAdmin):

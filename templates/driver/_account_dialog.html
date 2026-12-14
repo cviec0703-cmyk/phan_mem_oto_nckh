@@ -1,0 +1,39 @@
+<dialog class="driver-account-dialog" id="driver-account-dialog" aria-labelledby="driver-account-title">
+        <div class="driver-account-dialog-head">
+            <h2 id="driver-account-title">Tài khoản tài xế</h2>
+            <form method="dialog"><button class="driver-account-close" type="submit" aria-label="Đóng">×</button></form>
+        </div>
+        <dl class="driver-account-dialog-facts">
+            <div><dt>Họ tên</dt><dd>{{ driver.full_name }}</dd></div>
+            <div><dt>Mã tài xế</dt><dd>{{ driver.code }}</dd></div>
+            <div><dt>Đơn vị</dt><dd>{{ driver.unit.name }}</dd></div>
+            <div><dt>Tài khoản</dt><dd>{{ request.user.username }}</dd></div>
+        </dl>
+
+        <section class="driver-appearance-section" aria-labelledby="driver-appearance-title">
+            <h3 id="driver-appearance-title">Giao diện</h3>
+            <div class="driver-appearance-row">
+                <span class="driver-appearance-label">Chế độ màu</span>
+                <div class="driver-segmented" role="radiogroup" aria-label="Chế độ màu">
+                    <label><input type="radio" name="driver-theme" value="system" data-driver-theme><span>Tự động</span></label>
+                    <label><input type="radio" name="driver-theme" value="light" data-driver-theme><span>Sáng</span></label>
+                    <label><input type="radio" name="driver-theme" value="dark" data-driver-theme><span>Tối</span></label>
+                </div>
+            </div>
+            <div class="driver-appearance-row">
+                <span class="driver-appearance-label">Cỡ chữ</span>
+                <div class="driver-segmented" role="radiogroup" aria-label="Cỡ chữ">
+                    <label><input type="radio" name="driver-text-size" value="default" data-driver-text-size><span>Mặc định</span></label>
+                    <label><input type="radio" name="driver-text-size" value="large" data-driver-text-size><span>Lớn</span></label>
+                    <label><input type="radio" name="driver-text-size" value="xlarge" data-driver-text-size><span>Rất lớn</span></label>
+                </div>
+            </div>
+            <p class="driver-note">Cài đặt này được lưu trên thiết bị và áp dụng cho ứng dụng lái xe. Chế độ “Tự động” theo sau cài đặt màu của hệ thống.</p>
+        </section>
+
+        <p class="driver-note">Dữ liệu được đồng bộ với hệ thống quản lý phương tiện. Nếu cần hỗ trợ, hãy liên hệ điều phối viên.</p>
+        <form method="post" action="{% url 'driver_logout' %}">
+            {% csrf_token %}
+            <button class="driver-button warning" type="submit">Đăng xuất</button>
+        </form>
+    </dialog>

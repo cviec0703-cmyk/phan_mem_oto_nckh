@@ -4,6 +4,7 @@ from django.urls import path
 
 from . import driver_views
 from . import driver_api_views
+from .driver_trip_detail import driver_attachment_download, driver_trip_detail
 
 
 urlpatterns = [
@@ -25,6 +26,7 @@ urlpatterns = [
     path('api/trips/<int:trip_id>/receipt/', driver_api_views.api_trip_receipt, name='driver_api_trip_receipt'),
     path('api/trips/<int:trip_id>/assessment/', driver_api_views.api_trip_assessment, name='driver_api_trip_assessment'),
     path('api/suggestions/', driver_api_views.api_suggestion, name='driver_api_suggestion'),
+    path('api/suggestions-list/', driver_api_views.api_suggestion_list, name='driver_api_suggestion_list'),
     path(
         'dispatch/<int:order_id>/',
         driver_views.driver_dispatch_action,
@@ -37,6 +39,8 @@ urlpatterns = [
     ), name='driver_login'),
     path('logout/', LogoutView.as_view(next_page='driver_login'), name='driver_logout'),
     path('history/', driver_views.driver_history, name='driver_history'),
+    path('trips/<int:trip_id>/', driver_trip_detail, name='driver_trip_detail'),
+    path('attachments/<int:attachment_id>/download/', driver_attachment_download, name='driver_attachment_download'),
     path('offline/', driver_views.driver_offline, name='driver_offline'),
     path('service-worker.js', driver_views.driver_service_worker, name='driver_service_worker'),
     path('', driver_views.driver_portal, name='driver_portal'),

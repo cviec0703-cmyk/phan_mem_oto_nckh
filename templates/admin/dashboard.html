@@ -1,0 +1,319 @@
+{% extends "admin/base.html" %}
+{% load i18n static admin_list %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    /* Statistics cards layout */
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin: 20px 0;
+    }
+    
+    .stat-card {
+        background: #fff;
+        border: 1px solid #d9e2ec;
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 2px 6px #102a431a;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px #102a431a;
+    }
+    
+    .stat-card.primary {
+        border-left: 4px solid #0b5cab;
+    }
+    
+    .stat-card.success {
+        border-left: 4px solid #2ecc71;
+    }
+    
+    .stat-card.warning {
+        border-left: 4px solid #f39c12;
+    }
+    
+    .stat-card.danger {
+        border-left: 4px solid #e74c3c;
+    }
+    
+    .stat-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 12px;
+        font-size: 20px;
+    }
+    
+    .stat-icon.primary { background: #eef7ff; color: #0b5cab; }
+    .stat-icon.success { background: #e8f8f0; color: #2ecc71; }
+    .stat-icon.warning { background: #fdf2e9; color: #f39c12; }
+    .stat-icon.danger { background: #fdedec; color: #e74c3c; }
+    
+    .stat-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: #102a43;
+        margin-bottom: 4px;
+    }
+    
+    .stat-label {
+        font-size: 12px;
+        color: #6b7f95;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    /* Quick actions module */
+    .actions-module {
+        background: #fff;
+        border: 1px solid #d9e2ec;
+        border-radius: 12px;
+        padding: 20px;
+        margin: 20px 0;
+    }
+    
+    .actions-module h2 {
+        margin: 0 0 16px 0;
+        font-size: 18px;
+        color: #102a43;
+    }
+    
+    .action-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+    }
+    
+    .action-link {
+        background: #f8fbff;
+        border: 1px solid #b9d7fb;
+        border-radius: 8px;
+        padding: 12px 16px;
+        color: #0b5cab;
+        text-decoration: none;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.2s;
+    }
+    
+    .action-link:hover {
+        background: #eef7ff;
+        transform: translateX(4px);
+    }
+    
+    .action-link .svg-icon {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+    }
+    
+    /* Recent items module */
+    .recent-module {
+        background: #fff;
+        border: 1px solid #d9e2ec;
+        border-radius: 12px;
+        padding: 20px;
+        margin: 20px 0;
+    }
+    
+    .recent-module h2 {
+        margin: 0 0 16px 0;
+        font-size: 18px;
+        color: #102a43;
+    }
+    
+    .recent-list {
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    
+    .recent-item {
+        padding: 8px 0 8px 8px;
+        border-bottom: 1px solid #f0f4f8;
+        font-size: 13px;
+        color: #334e68;
+        display: flex;
+        justify-content: space-between;
+    }
+    
+    .recent-item:last-child {
+        border-bottom: none;
+    }
+    
+    .recent-item .date {
+        color: #6b7f95;
+        font-size: 11px;
+    }
+    
+    /* Summary stats */
+    .summary-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin: 20px 0;
+    }
+    
+    .summary-stat {
+        background: #fff;
+        border: 1px solid #d9e2ec;
+        border-radius: 8px;
+        padding: 12px;
+        text-align: center;
+    }
+    
+    .summary-stat .number {
+        font-size: 28px;
+        font-weight: 700;
+        color: #102a43;
+        display: block;
+    }
+    
+    .summary-stat .label {
+        font-size: 11px;
+        color: #6b7f95;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-top: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% block filter_horizontal %}
+{% endblock %}
+
+<div class="dashboard">
+    <!-- Statistics Cards Row -->
+    <div class="stats-row">
+        <!-- Total Trips Card -->
+        <div class="stat-card primary">
+            <div class="stat-icon primary"><svg viewBox="0 0 24 24"><path d="M19 13h-6v7h-2v7h6V13zm-8 2c-3.87 0-7 1.46-7 3.5S1.13 20.5 5 20.5s7-1.46 7-3.5 3.13-3.5 7-3.5zm-5 0c-.57 0-1.08-.43-1.13-.94V5.23c-.03-.31-.38-.92-.73-1.18C9.31 3.21 7.35 1.35 4.5 1.35 2.6 1.35 1 3.6 1 5.32s1.67 4 4.5 4c1.72 0 3.46-1.11 4.22-2.4 l-.57.32zm8.64-4.86c-.44 0-.87.11-1.27.33-.29-.22-.61-.33-.93-.33-.67 0-1.28.33-1.58.55C16.77 4.5 14.98 5.12 13 6.68c1.39 1.26 2.3 2.94 2.84 5.08 0 0 1.54 3.27 3.51 6.16 0 0 2.88 1.8 3.48 3.86 0 0 1.1 2.58 1.28 3.09 0 0-1.29 2.3-3.5 3.77-1.19.86-2.5 1.35-3.9 1.35-.37 0-.73-.03-1.08-.08C9.84 20.87 8.5 21 6.67 21 2.27 21 0 18.73 0 15s2.27-6 6.4-6c1.75 0 3.35.55 4.7.92 0 0 1.53 1.23 2.69 2.45 0 0-.66 1.08-1.31 1.85C11.16 14.3 9.74 15 8.48 15 5.66 15 3.34 13.32 1.08 11.08 0 8.83 0 6.5 2.22 4.28 5.06 2.5 7.06 2.5 10.19s2.55 7.69 6.88 7.91c.71.08 1.38.12 2.05.12 3.8 0 7-1.46 7-3.5S15.8 5 12 5z"/></svg></div>
+            <div>
+                <div class="stat-value">{{ total_trips }}</div>
+                <div class="stat-label">Tổng chuyến xe</div>
+            </div>
+        </div>
+        
+        <!-- Chuyến đang thực hiện Card -->
+        <div class="stat-card success">
+            <div class="stat-icon success"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm6.25-2.75L17.5 12l-1.75 5.25A2.75 2.75 0 1 1 15 15H6a2.75 2.75 0 0 1-2.25-2.25l5.25-1.75zM12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></div>
+            <div>
+                <div class="stat-value">{{ trips_in_progress }}</div>
+                <div class="stat-label">Chuyến đang thực hiện</div>
+            </div>
+        </div>
+        
+        <!-- Chuyến hoàn thành Card -->
+        <div class="stat-card warning">
+            <div class="stat-icon warning"><svg viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm6.38-1.95A8.05 8.05 0 0 1 21.5 12C21.5 7.51 17.49 3 12 3 6.51 3 2.5 7.51 2.5 12c0 4.24 2.37 7.87 5.72 9.43C14.13 15.88 12 16.5 12 16zM6 12c0-3.31 1.64-5. 4.94-5.73.6-.31 1.24-.35 1.81-.18 1.54.56 3.17 1.05 3.57 2.54-.11 1.06-.16 2.21-.05 3.27.36 1.85 1.04 3.61 2.44 3.77 2.17.27 4.66 1.2 5.39 2.87.55 1.19.82 2.52.68 3.74-.1 1.07-.6 1.95-1.13 2.17C13.71 21.5 11.5 22 9 22 5.5 22 3 19.51 3 16S5 11.5 5 8s2.5-3.5 5-3.5zm0 2c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2z"/></svg></div>
+            <div>
+                <div class="stat-value">{{ trips_completed }}</div>
+                <div class="stat-label">Chuyến hoàn thành</div>
+            </div>
+        </div>
+        
+        <!-- Chuyến quá hạn Card -->
+        <div class="stat-card danger">
+            <div class="stat-icon danger"><svg viewBox="0 0 24 24"><path d="M12 8c-1.1 0-2 .9-2 2v3h2V8c0-1.1.9-2 2-2zm0 9c-1.1 0-2 .9-2 2v2h2v-2c0-1.1.9-2 2-2zm6-4.5c.83-1 2.13-1 3.13 0l2.55 3.18L19 5.25l-3.07 3.73c-.14.17-.26.33-.38.5l3.87 4.78c.15.18.37.33.6.33.66 0 1.22-.47 1.22-1.22V5.25l2.85 3.48c.1.14.23.25.38.38l3.18 2.55L23 9.75l-5.04 6.23c-.12.15-.28.25-.48.32C20.7 15.55 18.88 15 16.88 15h-5.0c-2.01 0-3.68 1.37-4.22 3.13l-.08.08c-.39.39-1.02.39-1.41 0l-.08-.08C11.37 16.37 10.74 16 9.88 16 6.12 16 3.5 13.48 3.5 10.5 3.5 6.77 5.03 3.93 2.5 6.05 2.5 2.77 2.5 1 3.5 1 6.5s1.88 1.5 3.62 3.08c.38.38.58.92.58 1.47v2.07zM5 12c0-1.66 1.34-3 3-3s3 1.34 3 3-1.34 3-3 3S5 13.66 5 12z"/></svg></div>
+            <div>
+                <div class="stat-value">{{ trips_overdue }}</div>
+                <div class="stat-label">Chuyến quá hạn</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Summary Statistics -->
+    <div class="summary-stats">
+        <div class="summary-stat">
+            <div class="number">{{ total_vehicles }}</div>
+            <div class="label">Phương tiện</div>
+        </div>
+        <div class="summary-stat">
+            <div class="number">{{ total_drivers }}</div>
+            <div class="label">Tài xế</div>
+        </div>
+        <div class="summary-stat">
+            <div class="number">{{ active_units }}</div>
+            <div class="label">Đơn vị</div>
+        </div>
+        <div class="summary-stat">
+            <div class="number">{{ total_expenses|floatformat:0 }}</div>
+            <div class="label">Chi phí (VNĐ)</div>
+        </div>
+    </div>
+    
+    <!-- Quick Action Modules -->
+    <div class="actions-module">
+        <h2>Tốc tác nhanh</h2>
+        <div class="action-row">
+            <a href="{% url 'admin:operations_vehicletrip_changelist' %}" class="action-link">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v7h-2v7h6V13zm-8 2c-3.87 0-7 1.46-7 3.5S1.13 20.5 5 20.5s7-1.46 7-3.5 3.13-3.5 7-3.5zm-5 0c-.57 0-1.08-.43-1.13-.94V5.23c-.03-.31-.38-.92-.73-1.18C9.31 3.21 7.35 1.35 4.5 1.35 2.6 1.35 1 3.6 1 5.32s1.67 4 4.5 4c1.72 0 3.46-1.11 4.22-2.4 l-.57.32zm8.64-4.86c-.44 0-.87.11-1.27.33-.29-.22-.61-.33-.93-.33-.67 0-1.28.33-1.58.55C16.77 4.5 14.98 5.12 13 6.68c1.39 1.26 2.3 2.94 2.84 5.08 0 0 1.54 3.27 3.51 6.16 0 0 2.88 1.8 3.48 3.86 0 0 1.1 2.58 1.28 3.09 0 0-1.29 2.3-3.5 3.77-1.19.86-2.5 1.35-3.9 1.35-.37 0-.73-.03-1.08-.08C9.84 20.87 8.5 21 6.67 21 2.27 21 0 18.73 0 15s2.27-6 6.4-6c1.75 0 3.35.55 4.7.92 0 0 1.53 1.23 2.69 2.45 0 0-.66 1.08-1.31 1.85C11.16 14.3 9.74 15 8.48 15 5.66 15 3.34 13.32 1.08 11.08 0 8.83 0 6.5 2.22 4.28 5.06 2.5 7.06 2.5 10.19s2.55 7.69 6.88 7.91c.71.08 1.38.12 2.05.12 3.8 0 7-1.46 7-3.5S15.8 5 12 5z"/></svg>
+                Quản lý chuyến xe
+            </a>
+            <a href="{% url 'admin:accounts_unit_changelist' %}" class="action-link">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v7h-2v7h6V13zm-8 2c-3.87 0-7 1.46-7 3.5S1.13 20.5 5 20.5s7-1.46 7-3.5 3.13-3.5 7-3.5zm-5 0c-.57 0-1.08-.43-1.13-.94V5.23c-.03-.31-.38-.92-.73-1.18C9.31 3.21 7.35 1.35 4.5 1.35 2.6 1.35 1 3.6 1 5.32s1.67 4 4.5 4c1.72 0 3.46-1.11 4.22-2.4 l-.57.32zm8.64-4.86c-.44 0-.87.11-1.27.33-.29-.22-.61-.33-.93-.33-.67 0-1.28.33-1.58.55C16.77 4.5 14.98 5.12 13 6.68c1.39 1.26 2.3 2.94 2.84 5.08 0 0 1.54 3.27 3.51 6.16 0 0 2.88 1.8 3.48 3.86 0 0 1.1 2.58 1.28 3.09 0 0-1.29 2.3-3.5 3.77-1.19.86-2.5 1.35-3.9 1.35-.37 0-.73-.03-1.08-.08C9.84 20.87 8.5 21 6.67 21 2.27 21 0 18.73 0 15s2.27-6 6.4-6c1.75 0 3.35.55 4.7.92 0 0 1.53 1.23 2.69 2.45 0 0-.66 1.08-1.31 1.85C11.16 14.3 9.74 15 8.48 15 5.66 15 3.34 13.32 1.08 11.08 0 8.83 0 6.5 2.22 4.28 5.06 2.5 7.06 2.5 10.19s2.55 7.69 6.88 7.91c.71.08 1.38.12 2.05.12 3.8 0 7-1.46 7-3.5S15.8 5 12 5z"/></svg>
+                Quản lý đơn vị
+            </a>
+        </div>
+        <div class="action-row">
+            <a href="{% url 'admin:accounts_driver_changelist' %}" class="action-link">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v7h-2v7h6V13zm-8 2c-3.87 0-7 1.46-7 3.5S1.13 20.5 5 20.5s7-1.46 7-3.5 3.13-3.5 7-3.5zm-5 0c-.57 0-1.08-.43-1.13-.94V5.23c-.03-.31-.38-.92-.73-1.18C9.31 3.21 7.35 1.35 4.5 1.35 2.6 1.35 1 3.6 1 5.32s1.67 4 4.5 4c1.72 0 3.46-1.11 4.22-2.4 l-.57.32zm8.64-4.86c-.44 0-.87.11-1.27.33-.29-.22-.61-.33-.93-.33-.67 0-1.28.33-1.58.55C16.77 4.5 14.98 5.12 13 6.68c1.39 1.26 2.3 2.94 2.84 5.08 0 0 1.54 3.27 3.51 6.16 0 0 2.88 1.8 3.48 3.86 0 0 1.1 2.58 1.28 3.09 0 0-1.29 2.3-3.5 3.77-1.19.86-2.5 1.35-3.9 1.35-.37 0-.73-.03-1.08-.08C9.84 20.87 8.5 21 6.67 21 2.27 21 0 18.73 0 15s2.27-6 6.4-6c1.75 0 3.35.55 4.7.92 0 0 1.53 1.23 2.69 2.45 0 0-.66 1.08-1.31 1.85C11.16 14.3 9.74 15 8.48 15 5.66 15 3.34 13.32 1.08 11.08 0 8.83 0 6.5 2.22 4.28 5.06 2.5 7.06 2.5 10.19s2.55 7.69 6.88 7.91c.71.08 1.38.12 2.05.12 3.8 0 7-1.46 7-3.5S15.8 5 12 5z"/></svg>
+                Quản lý tài xế
+            </a>
+            <a href="{% url 'admin:dispatch_dispatchorder_changelist' %}" class="action-link">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 13h-6v7h-2v7h6V13zm-8 2c-3.87 0-7 1.46-7 3.5S1.13 20.5 5 20.5s7-1.46 7-3.5 3.13-3.5 7-3.5zm-5 0c-.57 0-1.08-.43-1.13-.94V5.23c-.03-.31-.38-.92-.73-1.18C9.31 3.21 7.35 1.35 4.5 1.35 2.6 1.35 1 3.6 1 5.32s1.67 4 4.5 4c1.72 0 3.46-1.11 4.22-2.4 l-.57.32zm8.64-4.86c-.44 0-.87.11-1.27.33-.29-.22-.61-.33-.93-.33-.67 0-1.28.33-1.58.55C16.77 4.5 14.98 5.12 13 6.68c1.39 1.26 2.3 2.94 2.84 5.08 0 0 1.54 3.27 3.51 6.16 0 0 2.88 1.8 3.48 3.86 0 0 1.1 2.58 1.28 3.09 0 0-1.29 2.3-3.5 3.77-1.19.86-2.5 1.35-3.9 1.35-.37 0-.73-.03-1.08-.08C9.84 20.87 8.5 21 6.67 21 2.27 21 0 18.73 0 15s2.27-6 6.4-6c1.75 0 3.35.55 4.7.92 0 0 1.53 1.23 2.69 2.45 0 0-.66 1.08-1.31 1.85C11.16 14.3 9.74 15 8.48 15 5.66 15 3.34 13.32 1.08 11.08 0 8.83 0 6.5 2.22 4.28 5.06 2.5 7.06 2.5 10.19s2.55 7.69 6.88 7.91c.71.08 1.38.12 2.05.12 3.8 0 7-1.46 7-3.5S15.8 5 12 5z"/></svg>
+                Quản lý đơn phân công
+            </a>
+        </div>
+    </div>
+    
+    <!-- Recent Trips Module -->
+    <div class="recent-module">
+        <h2>Chuyến gần đây</h2>
+        <div class="recent-list">
+            {% for trip in recent_trips %}
+            <div class="recent-item">
+                <span>
+                    <strong>{{ trip.code }}</strong> · {{ trip.vehicle.plate_number }}{% if trip.driver %} · {{ trip.driver.full_name }}{% endif %}
+                </span>
+                <span class="date">{{ trip.starts_at|date:"H:i d/m" }}</span>
+            </div>
+            {% empty %}
+            <div class="recent-item" style="color: #6b7f95; padding: 16px; font-style: italic;">
+                Chưa có chuyến xe
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Recent Alerts Module -->
+    <div class="recent-module">
+        <h2>Cảnh báo chưa xử lý</h2>
+        <div class="recent-list">
+            {% for alert in recent_alerts %}
+            <div class="recent-item">
+                <span>
+                    <strong>{{ alert.title }}</strong> ({{ alert.get_severity_display }})
+                </span>
+                <span class="date">{{ alert.created_at|date:"H:i d/m" }}</span>
+            </div>
+            {% empty %}
+            <div class="recent-item" style="color: #6b7f95; padding: 16px; font-style: italic;">
+                Chưa có cảnh báo
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>

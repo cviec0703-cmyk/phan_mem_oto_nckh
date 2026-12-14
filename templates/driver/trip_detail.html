@@ -1,0 +1,240 @@
+<!doctype html>
+{% load static %}
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#073b78">
+    <meta name="driver-user-id" content="{{ driver_portal_user_id|default:request.user.pk }}">
+    <link rel="manifest" href="{% static 'manifest/driver.webmanifest' %}">
+    <link rel="icon" href="{% static 'icons/driver-app.svg' %}" type="image/svg+xml">
+    {% include 'driver/_appearance_head.html' %}
+    <link rel="stylesheet" href="{% static 'css/driver.css' %}?v=mobile-p0-2026g">
+    <link rel="stylesheet" href="{% static 'css/driver-p1.css' %}?v=mobile-p2-2026j">
+    <script src="{% static 'js/driver-pwa.js' %}?v=mobile-p0-2026j" defer></script>
+    <script src="{% static 'js/driver-p1.js' %}?v=mobile-p2-2026j" defer></script>
+    <title>Chuyến {{ trip.code }} | Ứng dụng lái xe</title>
+</head>
+<body class="driver-trip-page">
+    <header class="driver-header driver-trip-header">
+        <a class="driver-back-link" href="{% url 'driver_portal' %}">← Trang chủ</a>
+        <a class="driver-brand" href="{% url 'driver_portal' %}">
+            <img src="{% static 'icons/driver-app.svg' %}" alt="" width="42" height="42">
+            <span><strong>Ứng dụng lái xe</strong><small>{{ driver.unit.name }}</small></span>
+        </a>
+        <div class="driver-header-actions">
+            <button class="driver-notifications" type="button" data-driver-open-notifications-fullscreen aria-label="Thông báo" title="Thông báo">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                <span class="driver-notification-badge" id="driver-notification-badge" {% if not driver_notification_count %}hidden{% endif %}>{{ driver_notification_count|default:0 }}</span>
+            </button>
+            <button class="driver-account-avatar" type="button" data-driver-open-account aria-label="Tài khoản">{{ driver.full_name|first|upper }}</button>
+        </div>
+    </header>
+
+    <main class="driver-shell driver-trip-shell">
+        {% if messages %}
+            <div class="driver-messages">
+                {% for message in messages %}
+                    <div class="driver-message {{ message.tags }}" data-driver-message data-message-level="{{ message.tags }}" role="status">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% include 'driver/_offline_banner.html' %}
+
+        <nav class="driver-crumb" aria-label="Đường dẫn">
+            <a href="{% url 'driver_portal' %}">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <span>{{ trip.code }}</span>
+        </nav>
+
+        <section class="driver-trip-hero" aria-labelledby="driver-trip-title">
+            <div class="driver-trip-hero-top">
+                <span class="driver-eyebrow">CHI TIẾT CHUYẾN</span>
+                <span class="driver-status {% if trip.status == 'COMPLETED' %}completed{% elif trip.status == 'OVERDUE' %}waiting{% else %}active{% endif %}">{{ trip.get_status_display }}</span>
+            </div>
+            <h1 id="driver-trip-title">{{ trip.code }}</h1>
+            <p class="driver-trip-hero-purpose">{{ trip.purpose }}</p>
+            <dl class="driver-trip-facts">
+                <div><dt>Phương tiện</dt><dd>{{ trip.vehicle.plate_number }} · {{ trip.vehicle.brand }} {{ trip.vehicle.vehicle_type }}</dd></div>
+                <div><dt>Đơn vị</dt><dd>{{ trip.unit.name }}</dd></div>
+                <div><dt>Thời gian</dt><dd>{{ trip.starts_at|date:"d/m/Y H:i" }} – {{ trip.ends_at|date:"d/m/Y H:i" }}</dd></div>
+                <div><dt>Km nhận xe</dt><dd>{{ trip.km_before|default:"—" }} km</dd></div>
+                <div><dt>Km kết thúc</dt><dd>{{ trip.km_after|default:"—" }} km</dd></div>
+                <div><dt>Quãng đường</dt><dd>{{ trip.distance_km }} km</dd></div>
+            </dl>
+            {% if trip.route_note %}<p class="driver-trip-route-note"><strong>Ghi chú tuyến:</strong> {{ trip.route_note }}</p>{% endif %}
+            {% if trip.return_condition %}<p class="driver-trip-route-note"><strong>Tình trạng bàn giao:</strong> {{ trip.return_condition }}</p>{% endif %}
+            {% if trip.status == 'COMPLETED' and trip.return_status %}<p class="driver-trip-route-note"><strong>Trạng thái sau chuyến:</strong> {{ trip.get_return_status_display }}</p>{% endif %}
+        </section>
+
+        <section class="driver-panel driver-trip-progress" aria-labelledby="driver-progress-title">
+            <div class="driver-trip-progress-head">
+                <div>
+                    <h2 id="driver-progress-title">Tiến độ chuyến</h2>
+                    <p>Các bước chính từ nhận xe đến hoàn tất.</p>
+                </div>
+                <strong class="driver-progress-value" data-driver-progress-value>{{ progress_percent }}%</strong>
+            </div>
+            <div class="driver-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress_percent }}" aria-label="Tiến độ chuyến {{ trip.code }}">
+                <span style="width: {{ progress_percent }}%;"></span>
+            </div>
+            <p class="driver-note">{{ progress_note }}</p>
+            <ol class="driver-stages">
+                {% for stage in stages %}
+                    <li class="driver-stage {% if stage.done %}is-done{% endif %} {% if stage.key == current_stage_key %}is-current{% endif %}">
+                        <span class="driver-stage-mark" aria-hidden="true">{% if stage.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+                        <span class="driver-stage-label">{{ stage.label }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        <div class="driver-network-status" data-driver-network-status role="status"></div>
+        <section class="driver-drafts" data-driver-drafts hidden>
+            <div class="driver-section-heading">
+                <div><h2>Hàng đợi biểu mẫu</h2><p>Nháp chưa gửi được lưu trên thiết bị. Khi có mạng, mở biểu mẫu, kiểm tra lại rồi gửi.</p></div>
+                <span class="driver-draft-count" data-driver-draft-count>0</span>
+            </div>
+            <ul data-driver-draft-list></ul>
+        </section>
+
+        <section class="driver-trip-actions" aria-label="Thao tác chuyến">
+            {% if trip.status == 'IN_PROGRESS' or trip.status == 'OVERDUE' %}
+                <details class="driver-trip-finish">
+                    <summary class="driver-button primary">Gửi cập nhật hoàn thành chuyến</summary>
+                    <form class="driver-form" method="post" action="{% url 'driver_portal' %}" data-offline-form data-driver-form-id="finish-detail-{{ trip.pk }}" data-draft-title="Kết thúc chuyến {{ trip.code }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="finish">
+                        <input type="hidden" name="trip_id" value="{{ trip.pk }}">
+                        <label for="trip-km-end">Số km khi kết thúc</label>
+                        <input class="driver-control" id="trip-km-end" name="km_after" type="number" min="{{ minimum_km }}" value="{{ minimum_km }}" inputmode="numeric" required>
+                        <label for="trip-return-condition">Tình trạng khi bàn giao</label>
+                        <textarea class="driver-control" id="trip-return-condition" name="return_condition" rows="3" required></textarea>
+                        <label for="trip-return-status">Trạng thái phương tiện sau chuyến</label>
+                        <select class="driver-control" id="trip-return-status" name="return_status" required>
+                            {% for value, label in return_status_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                        </select>
+                        <p class="driver-note">Thông tin sẽ được ghi vào mục Quản lý sử dụng và tự động hoàn tất điều động.</p>
+                        <button class="driver-button primary" type="submit">Gửi cập nhật hoàn thành</button>
+                    </form>
+                </details>
+                <a class="driver-button secondary" href="{% url 'driver_portal' %}#active-trips">Mở các thao tác khác trên trang chủ</a>
+            {% else %}
+                <a class="driver-button primary" href="{% url 'driver_portal' %}#recent-trips-title">Đánh giá xe trên trang chủ</a>
+                <a class="driver-button secondary" href="{% url 'driver_history' %}">Xem lịch sử thao tác</a>
+            {% endif %}
+        </section>
+
+        <section class="driver-panel" aria-labelledby="driver-trip-logs-title">
+            <div class="driver-panel-heading">
+                <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/><circle cx="18" cy="19" r="2"/></svg><div><h2 id="driver-trip-logs-title">Lịch sử chuyến</h2><p>Nhật ký ghi nhận trong hệ thống.</p></div></div>
+            </div>
+            {% if logs %}
+                <ol class="driver-trip-logs">
+                    {% for log in logs %}
+                        <li class="driver-trip-log">
+                            <div class="driver-trip-log-top"><strong>{{ log.action }}</strong><time datetime="{{ log.recorded_at|date:'c' }}">{{ log.recorded_at|date:"d/m/Y H:i" }}</time></div>
+                            {% if log.detail %}<p>{{ log.detail }}</p>{% endif %}
+                            <small>{{ log.performed_by.get_full_name|default:"Hệ thống" }}</small>
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% else %}
+                <div class="driver-empty"><strong>Chưa có nhật ký</strong><p>Chuyến này chưa có ghi nhận nào.</p></div>
+            {% endif %}
+        </section>
+
+        <section class="driver-panel" aria-labelledby="driver-trip-fuel-title">
+            <div class="driver-panel-heading">
+                <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17M4 21h14M8 6h6v5H8zM17 8h2l2 3v6a2 2 0 0 1-4 0v-4"/></svg><div><h2 id="driver-trip-fuel-title">Nhiên liệu đã ghi nhận</h2><p>Các lần tiếp nhiên liệu của chuyến.</p></div></div>
+            </div>
+            {% if fuel %}
+                <ul class="driver-trip-fuel-list">
+                    {% for item in fuel %}
+                        <li class="driver-trip-fuel">
+                            <div><strong>{{ item.issued_at|date:"d/m/Y" }}</strong><span>{{ item.liters }} lít · {{ item.km }} km · {{ item.unit_price }} VNĐ/lít</span></div>
+                            <div class="driver-trip-fuel-amount">{{ item.amount }} VNĐ</div>
+                            <small>{{ item.document_number|default:"Không có số chứng từ" }}</small>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="driver-empty"><strong>Chưa có dữ liệu nhiên liệu</strong><p>Chuyến này chưa có lần tiếp nhiên liệu nào.</p></div>
+            {% endif %}
+        </section>
+
+        <section class="driver-panel" aria-labelledby="driver-trip-attachments-title">
+            <div class="driver-panel-heading">
+                <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11 12 20.4 3.6 11M12 3v14M5 11l7-7 7 7"/></svg><div><h2 id="driver-trip-attachments-title">Chứng từ và tệp đính kèm</h2><p>Tệp đã nộp cho chuyến.</p></div></div>
+            </div>
+            {% if attachments %}
+                <ul class="driver-trip-attachments">
+                    {% for attachment in attachments %}
+                        <li class="driver-trip-attachment">
+                            <div><strong>{{ attachment.title }}</strong><span>{{ attachment.get_review_status_display }} · {{ attachment.created_at|date:"d/m/Y H:i" }}</span></div>
+                            <a class="driver-button secondary" href="{% url 'driver_attachment_download' attachment.pk %}">Tải tệp</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="driver-empty"><strong>Chưa có chứng từ</strong><p>Chuyến này chưa có tệp đính kèm.</p></div>
+            {% endif %}
+        </section>
+
+        <section class="driver-panel" aria-labelledby="driver-trip-gps-title">
+            <div class="driver-panel-heading">
+                <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><div><h2 id="driver-trip-gps-title">Vị trí GPS mới nhất</h2><p>Vị trí được hệ thống lưu khi tài xế chia sẻ.</p></div></div>
+            </div>
+            {% if position and position.latitude is not None and position.longitude is not None %}
+                <dl class="driver-trip-gps-facts">
+                    <div><dt>Vĩ độ</dt><dd>{{ position.latitude }}</dd></div>
+                    <div><dt>Kinh độ</dt><dd>{{ position.longitude }}</dd></div>
+                    <div><dt>Sai số</dt><dd>{% if position.accuracy_m %}±{{ position.accuracy_m }} m{% else %}—{% endif %}</dd></div>
+                    <div><dt>Cập nhật</dt><dd>{% if position.recorded_at %}{{ position.recorded_at|date:"d/m/Y H:i" }}{% else %}—{% endif %}</dd></div>
+                </dl>
+                <p class="driver-note">Trạng thái chia sẻ: {% if position.is_sharing %}đang bật{% else %}đã dừng{% endif %}.</p>
+            {% else %}
+                <div class="driver-empty"><strong>Chưa có vị trí</strong><p>Bật chia sẻ GPS trên trang chủ để gửi vị trí mới nhất cho hệ thống.</p></div>
+            {% endif %}
+        </section>
+
+        <footer class="driver-footer">Ứng dụng dành cho lái xe · Dữ liệu đồng bộ với hệ thống quản lý phương tiện</footer>
+    </main>
+
+    <nav class="driver-bottom-nav" aria-label="Điều hướng ứng dụng lái xe">
+        <a href="{% url 'driver_portal' %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h14V10"/></svg>
+            <span>Trang chủ</span>
+        </a>
+        <a href="{% url 'driver_portal' %}#assigned-orders">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            <span>Chuyến</span>
+        </a>
+        <a href="{% url 'driver_portal' %}#active-trips">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.3-5.7L20 8"/><path d="M20 3v5h-5"/></svg>
+            <span>Cập nhật</span>
+        </a>
+        <button type="button" data-driver-open-notifications-fullscreen>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            <span>Thông báo</span>
+        </button>
+        <button type="button" data-driver-open-account>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3-7 8-7s8 3 8 7"/></svg>
+            <span>Tôi</span>
+        </button>
+    </nav>
+
+    {% include 'driver/_account_dialog.html' %}
+    {% include 'driver/_notifications_fullscreen.html' %}
+
+    <script>
+        (() => {
+            const dialog = document.getElementById('driver-notifications-fullscreen');
+            if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
+                // The full-screen notification view opens from its trigger buttons.
+            }
+        })();
+    </script>
+</body>
+</html>

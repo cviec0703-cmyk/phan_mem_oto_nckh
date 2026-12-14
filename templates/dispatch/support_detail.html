@@ -89,7 +89,7 @@
             {% if trip.status == "COMPLETED" %}
                 <p class="dispatch-muted">Nhiên liệu tính theo các lần cấp phát ghi nhận cho chuyến; chi phí khác phải kèm mã hóa đơn/chứng từ.</p>
                 <div class="support-cost-summary">
-                    <div><span>Nhiên liệu</span><strong>{{ actual_fuel_total|floatformat:"g" }} đ</strong></div>
+                    <div><span>Nhiên liệu</span><strong>{{ fuel_total_vnd }} đ</strong></div>
                     <div><span>Chi phí khác</span><strong>{{ actual_other_total|floatformat:"g" }} đ</strong></div>
                     <div><span>Tổng thực tế</span><strong>{{ actual_total|floatformat:"g" }} đ</strong></div>
                 </div>

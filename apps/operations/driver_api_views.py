@@ -657,3 +657,58 @@ def api_suggestion(request):
         return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
     suggestion = DriverSuggestion.objects.create(driver=driver, **form.cleaned_data)
     return JsonResponse({'ok': True, 'suggestion_id': suggestion.pk})
+
+
+
+@require_http_methods(["GET"])
+def api_suggestion_list(request):
+    """AJAX endpoint for paginated suggestion history"""
+    from apps.operations.models import DriverSuggestion
+    
+    driver, err = _driver_or_403(request)
+    if err:
+        return err
+
+    page = int(request.GET.get("page", 1))
+    page_size = int(request.GET.get("page_size", 5))
+
+    suggestions = DriverSuggestion.objects.filter(driver=driver).select_related(
+        "dispatch_order", "driver"
+    ).order_by("-created_at")
+
+    total = suggestions.count()
+    suggestions = suggestions[(page - 1) * page_size : page * page_size]
+
+    data = []
+    for s in suggestions:
+        # Format admin_response safely
+        admin_resp = None
+        if s.admin_response:
+            if len(s.admin_response) > 50:
+                admin_resp = s.admin_response[:50] + '...'
+            else:
+                admin_resp = s.admin_response
+        
+        data.append(
+            {
+                "pk": s.pk,
+                "title": s.title,
+                "category": s.get_category_display(),
+                "status": s.get_status_display(),
+                "created_at": s.created_at.strftime("%d/%m/%Y %H:%M"),
+                "description": s.description[:100] + ("..." if len(s.description) > 100 else ""),
+                "dispatch_order_code": s.dispatch_order.code if s.dispatch_order else None,
+                "admin_response": admin_resp,
+            }
+        )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "suggestions": data,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "has_next": (page * page_size) < total,
+        }
+    )

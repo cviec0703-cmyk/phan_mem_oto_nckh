@@ -1,0 +1,2070 @@
+/* P1 enhancements: trip detail, full-screen notifications, offline banner,
+   draft queue, live GPS card and appearance settings. Loaded after driver.css. */
+
+.driver-trip-page {
+    background: #eef3f9;
+}
+
+.driver-trip-header {
+    gap: 10px;
+}
+
+.driver-back-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: #0b5cab;
+    font-size: 14px;
+    font-weight: 750;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.driver-trip-header .driver-account-avatar {
+    display: grid;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid #cbd9e8;
+    border-radius: 12px;
+    background: #fff;
+    color: #174b78;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.driver-crumb a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+}
+
+.driver-trip-shell {
+    padding-top: 14px;
+}
+
+.driver-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.driver-crumb a {
+    color: #0b5cab;
+    font-weight: 650;
+}
+
+.driver-trip-hero {
+    padding: 20px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #0b5cab 0%, #1273c7 62%, #1b84d8 100%);
+    color: #fff;
+    box-shadow: 0 14px 34px #0b4c8f2e;
+}
+
+.driver-trip-hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.driver-trip-hero .driver-eyebrow {
+    color: #dceeff;
+    font-size: 12px;
+}
+
+.driver-trip-hero .driver-status {
+    flex: 0 0 auto;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.driver-trip-hero h1 {
+    margin: 8px 0 4px;
+    font-size: clamp(28px, 7vw, 38px);
+    line-height: 1.1;
+}
+
+.driver-trip-hero-purpose {
+    margin: 0 0 16px;
+    color: #e3f0ff;
+    font-size: 16px;
+    line-height: 1.45;
+}
+
+.driver-trip-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    margin: 0;
+}
+
+.driver-trip-facts dt {
+    color: #cfe4ff;
+    font-size: 12.5px;
+}
+
+.driver-trip-facts dd {
+    margin: 2px 0 0;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.driver-trip-route-note {
+    margin: 10px 0 0;
+    color: #e6f1ff;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.driver-trip-route-note strong {
+    color: #fff;
+}
+
+.driver-trip-progress {
+    margin-top: 14px;
+}
+
+.driver-trip-progress-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.driver-trip-progress-head h2 {
+    margin: 0;
+    color: #173a63;
+    font-size: 19px;
+}
+
+.driver-trip-progress-head p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.driver-progress-value {
+    flex: 0 0 auto;
+    color: #0b5cab;
+    font-size: 24px;
+    line-height: 1.1;
+}
+
+.driver-progress-track {
+    height: 14px;
+    margin: 14px 0 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e6ecf3;
+}
+
+.driver-progress-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #0b5cab, #2f9df0);
+    transition: width .25s ease;
+}
+
+.driver-stages {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.driver-stage {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.driver-stage-mark {
+    display: grid;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+    background: #e8edf3;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.driver-stage.is-done {
+    color: #17613c;
+}
+
+.driver-stage.is-done .driver-stage-mark {
+    background: #e6f5eb;
+    color: #17613c;
+}
+
+.driver-stage.is-current {
+    color: #173a63;
+    font-weight: 750;
+}
+
+.driver-stage.is-current .driver-stage-mark {
+    background: #e8f3ff;
+    color: #0b5cab;
+    box-shadow: 0 0 0 4px #0b5cab26;
+}
+
+.driver-trip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.driver-trip-actions .driver-button {
+    flex: 1 1 auto;
+}
+
+.driver-trip-finish {
+    flex-basis: 100%;
+    padding: 14px;
+    border: 1px solid #dce5ef;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.driver-trip-finish summary {
+    list-style: none;
+}
+
+.driver-trip-finish summary::-webkit-details-marker {
+    display: none;
+}
+
+.driver-trip-finish .driver-form {
+    margin-top: 14px;
+}
+
+.driver-trip-logs {
+    display: grid;
+    gap: 12px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.driver-trip-log {
+    padding: 12px;
+    border-left: 4px solid #2f9df0;
+    border-radius: 0 10px 10px 0;
+    background: #f8fbfe;
+}
+
+.driver-trip-log-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.driver-trip-log-top strong {
+    color: #173a63;
+    font-size: 15px;
+}
+
+.driver-trip-log-top time {
+    color: #64748b;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.driver-trip-log p {
+    margin: 6px 0 0;
+    color: #334e68;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.driver-trip-log small {
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.driver-trip-fuel-list,
+.driver-trip-attachments {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.driver-trip-fuel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 12px;
+    border: 1px solid #dce5ef;
+    border-radius: 10px;
+}
+
+.driver-trip-fuel > div:first-child {
+    display: grid;
+    gap: 2px;
+}
+
+.driver-trip-fuel strong {
+    color: #173a63;
+    font-size: 15px;
+}
+
+.driver-trip-fuel div span {
+    color: #486581;
+    font-size: 13px;
+}
+
+.driver-trip-fuel-amount {
+    color: #0b5cab;
+    font-size: 15px;
+    font-weight: 800;
+    text-align: right;
+}
+
+.driver-trip-fuel > small {
+    grid-column: 1 / -1;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.driver-trip-attachment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #dce5ef;
+    border-radius: 10px;
+}
+
+.driver-trip-attachment div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.driver-trip-attachment strong {
+    color: #173a63;
+    font-size: 15px;
+}
+
+.driver-trip-attachment div span {
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.driver-trip-gps-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    margin: 14px 0 0;
+}
+
+.driver-trip-gps-facts dt {
+    color: #486581;
+    font-size: 12.5px;
+}
+
+.driver-trip-gps-facts dd {
+    margin: 2px 0 0;
+    color: #173a63;
+    font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.driver-account-dialog {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+}
+
+/* Full-screen notification dialog */
+.driver-notification-fullscreen {
+    width: min(720px, 100%);
+    height: min(88vh, 900px);
+    max-height: 900px;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: #fff;
+    color: #102a43;
+    box-shadow: 0 30px 80px #102a4340;
+}
+
+.driver-notification-fullscreen::backdrop {
+    background: #102a4366;
+}
+
+.driver-notification-fullscreen-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: inherit;
+}
+
+.driver-notification-fullscreen-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 18px 12px;
+    border-bottom: 1px solid #dce5ef;
+}
+
+.driver-notification-fullscreen-head h2 {
+    margin: 0;
+    color: #163b63;
+    font-size: 22px;
+}
+
+.driver-notification-fullscreen-head p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.driver-notification-fullscreen-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 18px;
+}
+
+.driver-notification-fullscreen-status {
+    margin: 0;
+    padding: 0 18px;
+}
+
+.driver-notification-fullscreen .driver-notification-list {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 0 18px 18px;
+    overflow-y: auto;
+}
+
+/* Offline banner */
+.driver-offline-banner {
+    position: fixed;
+    z-index: 90;
+    right: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    left: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #e0b08a;
+    border-radius: 14px;
+    background: #fff4e8;
+    color: #7a2c15;
+    box-shadow: 0 12px 32px #102a432e;
+}
+
+.driver-offline-banner[hidden] {
+    display: none !important;
+}
+
+.driver-offline-banner-icon {
+    display: grid;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 50%;
+    background: #f8d9bd;
+}
+
+.driver-offline-banner-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.driver-offline-banner-text {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 2px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.driver-offline-banner-text strong {
+    font-size: 15px;
+}
+
+.driver-offline-banner .driver-button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    background: #a94425;
+    font-size: 14px;
+}
+
+body.has-offline-banner .driver-sticky-cta {
+    bottom: calc(76px + 82px + env(safe-area-inset-bottom));
+}
+
+/* Draft queue status and larger targets */
+.driver-draft-count {
+    display: inline-flex;
+    min-width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: #fdf0d5;
+    color: #7a5a10;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.driver-draft-item {
+    display: grid;
+    gap: 9px;
+    padding: 12px 0;
+    border-top: 1px solid #f0e5c7;
+}
+
+.driver-draft-item:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.driver-draft-item-main {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.driver-draft-item-title {
+    color: #4b3a12;
+    font-size: 15px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.driver-draft-item-meta {
+    color: #7b663c;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.driver-draft-status {
+    display: inline-flex;
+    width: fit-content;
+    min-height: 26px;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fff4d8;
+    color: #79550a;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.driver-draft-status.sending {
+    background: #e8f3ff;
+    color: #0b5591;
+}
+
+.driver-draft-status.queued {
+    background: #fff0e8;
+    color: #8a3b1d;
+}
+
+.driver-draft-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.driver-draft-actions button {
+    min-height: 44px;
+    padding: 9px 12px;
+    font-size: 14px;
+}
+
+.driver-draft-actions button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+/* Live GPS card */
+.driver-gps-live {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid #cfe0f0;
+    border-radius: 14px;
+    background: #f5faff;
+}
+
+.driver-gps-live-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.driver-gps-live-dot {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: #9aa9b8;
+    box-shadow: 0 0 0 4px #00000010;
+}
+
+.driver-gps-live.is-sharing .driver-gps-live-dot {
+    background: #0b8a4b;
+    animation: driver-gps-pulse 1.6s ease-out infinite;
+}
+
+@keyframes driver-gps-pulse {
+    0% { box-shadow: 0 0 0 0 #0b8a4b55; }
+    70% { box-shadow: 0 0 0 12px #0b8a4b00; }
+    100% { box-shadow: 0 0 0 0 #0b8a4b00; }
+}
+
+.driver-gps-live-head strong {
+    display: block;
+    color: #173a63;
+    font-size: 15px;
+}
+
+.driver-gps-live-head span {
+    color: #486581;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.driver-gps-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    margin: 12px 0 0;
+}
+
+.driver-gps-facts dt {
+    color: #486581;
+    font-size: 12.5px;
+}
+
+.driver-gps-facts dd {
+    margin: 2px 0 0;
+    color: #173a63;
+    font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .driver-gps-live.is-sharing .driver-gps-live-dot {
+        animation: none;
+    }
+}
+
+/* Appearance settings */
+.driver-appearance-section {
+    margin: 16px 0;
+    padding: 14px;
+    border: 1px solid #dce5ef;
+    border-radius: 12px;
+    background: #f8fbfe;
+}
+
+.driver-appearance-section h3 {
+    margin: 0 0 4px;
+    color: #173a63;
+    font-size: 16px;
+}
+
+.driver-appearance-row {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.driver-appearance-label {
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.driver-segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.driver-segmented label {
+    position: relative;
+    display: inline-flex;
+}
+
+.driver-segmented input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.driver-segmented span {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.driver-segmented input:checked + span {
+    border-color: #0b5cab;
+    background: #0b5cab;
+    color: #fff;
+}
+
+.driver-segmented input:focus-visible + span {
+    outline: 3px solid #1e88e5;
+    outline-offset: 2px;
+}
+
+/* Theme: dark mode */
+html[data-theme="dark"] body {
+    background: #0b1220;
+    color: #dbe7f3;
+}
+
+html[data-theme="dark"] .driver-header,
+html[data-theme="dark"] .driver-bottom-nav {
+    background: #0f1b2b;
+    border-color: #243954;
+}
+
+html[data-theme="dark"] .driver-brand strong {
+    color: #f3f8ff;
+}
+
+html[data-theme="dark"] .driver-brand small,
+html[data-theme="dark"] .driver-bottom-nav {
+    color: #9fb2c6;
+}
+
+html[data-theme="dark"] .driver-account-avatar {
+    background: #1b3557;
+    color: #dceaff;
+}
+
+html[data-theme="dark"] .driver-shell,
+html[data-theme="dark"] .driver-welcome,
+html[data-theme="dark"] .driver-panel,
+html[data-theme="dark"] .driver-card,
+html[data-theme="dark"] .driver-empty,
+html[data-theme="dark"] .driver-drafts,
+html[data-theme="dark"] .driver-assignment-card,
+html[data-theme="dark"] .driver-recent-row,
+html[data-theme="dark"] .driver-suggestion-form-card,
+html[data-theme="dark"] .driver-suggestion-history,
+html[data-theme="dark"] .driver-sticky-cta,
+html[data-theme="dark"] .driver-account-dialog,
+html[data-theme="dark"] .driver-notification-panel,
+html[data-theme="dark"] .driver-notification-item,
+html[data-theme="dark"] .driver-details,
+html[data-theme="dark"] .driver-action-card,
+html[data-theme="dark"] .driver-stat-card,
+html[data-theme="dark"] .driver-appearance-section,
+html[data-theme="dark"] .driver-trip-finish,
+html[data-theme="dark"] .driver-trip-log,
+html[data-theme="dark"] .driver-trip-fuel,
+html[data-theme="dark"] .driver-trip-attachment,
+html[data-theme="dark"] .driver-gps-live {
+    background: #111c2e;
+    border-color: #243954;
+    color: #dbe7f3;
+}
+
+html[data-theme="dark"] .driver-welcome {
+    background: linear-gradient(145deg, #10233a, #0d1a29);
+}
+
+html[data-theme="dark"] .driver-welcome h1,
+html[data-theme="dark"] .driver-welcome .driver-eyebrow,
+html[data-theme="dark"] .driver-welcome p,
+html[data-theme="dark"] .driver-section-heading h2,
+html[data-theme="dark"] .driver-quick-heading h2,
+html[data-theme="dark"] .driver-panel-title h2,
+html[data-theme="dark"] .driver-card-heading h2,
+html[data-theme="dark"] .driver-suggestion-grid h3,
+html[data-theme="dark"] .driver-trip-progress-head h2,
+html[data-theme="dark"] .driver-trip-log-top strong,
+html[data-theme="dark"] .driver-trip-fuel strong,
+html[data-theme="dark"] .driver-trip-attachment strong,
+html[data-theme="dark"] .driver-gps-live-head strong,
+html[data-theme="dark"] .driver-appearance-section h3 {
+    color: #eaf2fb;
+}
+
+html[data-theme="dark"] .driver-eyebrow,
+html[data-theme="dark"] .driver-panel-title p,
+html[data-theme="dark"] .driver-section-heading p,
+html[data-theme="dark"] .driver-quick-heading p,
+html[data-theme="dark"] .driver-facts dt,
+html[data-theme="dark"] .driver-trip-facts dt,
+html[data-theme="dark"] .driver-note,
+html[data-theme="dark"] .driver-trip-log-top time,
+html[data-theme="dark"] .driver-trip-log small,
+html[data-theme="dark"] .driver-trip-fuel div span,
+html[data-theme="dark"] .driver-trip-attachment div span,
+html[data-theme="dark"] .driver-gps-facts dt,
+html[data-theme="dark"] .driver-gps-live-head span,
+html[data-theme="dark"] .driver-stat-card span,
+html[data-theme="dark"] .driver-stat-card small,
+html[data-theme="dark"] .driver-action-card small,
+html[data-theme="dark"] .driver-suggestion-item > small,
+html[data-theme="dark"] .driver-recent-row,
+html[data-theme="dark"] .driver-recent-row > span:nth-child(2) {
+    color: #a9b9cc;
+}
+
+html[data-theme="dark"] .driver-facts dd,
+html[data-theme="dark"] .driver-trip-facts dd,
+html[data-theme="dark"] .driver-trip-log p,
+html[data-theme="dark"] .driver-suggestion-item p,
+html[data-theme="dark"] .driver-gps-facts dd,
+html[data-theme="dark"] .driver-gps-live-head strong {
+    color: #e6eefc;
+}
+
+html[data-theme="dark"] .driver-control {
+    background: #0f1b2b;
+    border-color: #335073;
+    color: #e6eefc;
+}
+
+html[data-theme="dark"] .driver-control::placeholder {
+    color: #8fa4b8;
+}
+
+html[data-theme="dark"] .driver-form label {
+    color: #d7e2ee;
+}
+
+html[data-theme="dark"] .driver-button.secondary {
+    border-color: #335073;
+    background: #1b3557;
+    color: #e6eefc;
+}
+
+html[data-theme="dark"] .driver-button.warning {
+    background: #b44b2d;
+}
+
+html[data-theme="dark"] .driver-bottom-nav a,
+html[data-theme="dark"] .driver-bottom-nav button {
+    color: #9fb2c6;
+}
+
+html[data-theme="dark"] .driver-bottom-nav a.active,
+html[data-theme="dark"] .driver-bottom-nav button.active {
+    background: #142b45;
+    color: #bfe0ff;
+}
+
+html[data-theme="dark"] .driver-sticky-cta {
+    border-color: #2b4767;
+    background: #0f2740;
+    color: #fff;
+}
+
+html[data-theme="dark"] .driver-sticky-cta-copy small {
+    color: #b9cbe0;
+}
+
+html[data-theme="dark"] .driver-sticky-cta-copy strong {
+    color: #fff;
+}
+
+html[data-theme="dark"] .driver-notification-panel {
+    background: #111c2e;
+}
+
+html[data-theme="dark"] .driver-notification-panel-head h2,
+html[data-theme="dark"] .driver-notification-item strong {
+    color: #eaf2fb;
+}
+
+html[data-theme="dark"] .driver-notification-panel-head p,
+html[data-theme="dark"] .driver-notification-item p,
+html[data-theme="dark"] .driver-notification-item small,
+html[data-theme="dark"] .driver-notification-empty {
+    color: #a9b9cc;
+}
+
+html[data-theme="dark"] .driver-notification-item {
+    border-color: #243954;
+}
+
+html[data-theme="dark"] .driver-status.active,
+html[data-theme="dark"] .driver-status.in_review,
+html[data-theme="dark"] .driver-status.pending {
+    color: #bfe0ff;
+    background: #12314f;
+}
+
+html[data-theme="dark"] .driver-status.approved,
+html[data-theme="dark"] .driver-status.completed,
+html[data-theme="dark"] .driver-status.resolved {
+    color: #b8e6c6;
+    background: #123124;
+}
+
+html[data-theme="dark"] .driver-status.waiting {
+    color: #ffe0a3;
+    background: #3a2d10;
+}
+
+html[data-theme="dark"] .driver-status.declined,
+html[data-theme="dark"] .driver-status.rejected {
+    color: #ffd0d0;
+    background: #3a1a1a;
+}
+
+html[data-theme="dark"] .driver-details {
+    border-top-color: #243954;
+}
+
+html[data-theme="dark"] .driver-details summary {
+    color: #9fd0ff;
+}
+
+html[data-theme="dark"] .driver-draft-actions button {
+    border-color: #6b5424;
+    background: #1d2432;
+    color: #f3e6c8;
+}
+
+html[data-theme="dark"] .driver-draft {
+    background: #241f12;
+    border-color: #6b5424;
+    color: #f3e6c8;
+}
+
+html[data-theme="dark"] .driver-draft h2,
+html[data-theme="dark"] .driver-draft-item-title {
+    color: #f3e6c8;
+}
+
+html[data-theme="dark"] .driver-draft p,
+html[data-theme="dark"] .driver-draft-item-meta {
+    color: #d9c79f;
+}
+
+html[data-theme="dark"] .driver-offline-banner {
+    background: #3a2418;
+    border-color: #b56b45;
+    color: #ffd9cb;
+}
+
+html[data-theme="dark"] .driver-notification-fullscreen {
+    background: #111c2e;
+    color: #dbe7f3;
+}
+
+html[data-theme="dark"] .driver-notification-fullscreen-head {
+    border-color: #243954;
+}
+
+html[data-theme="dark"] .driver-notification-fullscreen-head h2,
+html[data-theme="dark"] .driver-notification-fullscreen-head p {
+    color: #eaf2fb;
+}
+
+html[data-theme="dark"] .driver-notification-fullscreen-head p,
+html[data-theme="dark"] .driver-notification-fullscreen .driver-notification-item p,
+html[data-theme="dark"] .driver-notification-fullscreen .driver-notification-item small {
+    color: #a9b9cc;
+}
+
+html[data-theme="dark"] .driver-notification-fullscreen .driver-notification-item {
+    background: #0f1b2b;
+    border-color: #243954;
+}
+
+html[data-theme="dark"] .driver-crumb,
+html[data-theme="dark"] .driver-crumb a {
+    color: #a9b9cc;
+}
+
+html[data-theme="dark"] .driver-trip-hero {
+    background: linear-gradient(135deg, #0b4f96, #106ab5);
+}
+
+html[data-theme="dark"] .driver-trip-facts dt,
+html[data-theme="dark"] .driver-trip-hero .driver-eyebrow,
+html[data-theme="dark"] .driver-trip-hero-purpose,
+html[data-theme="dark"] .driver-trip-route-note {
+    color: #cfe4ff;
+}
+
+html[data-theme="dark"] .driver-trip-route-note strong {
+    color: #fff;
+}
+
+html[data-theme="dark"] .driver-trip-progress {
+    background: #111c2e;
+}
+
+html[data-theme="dark"] .driver-progress-track {
+    background: #223248;
+}
+
+html[data-theme="dark"] .driver-stage {
+    color: #a9b9cc;
+}
+
+html[data-theme="dark"] .driver-stage-mark {
+    background: #223248;
+    color: #a9b9cc;
+}
+
+html[data-theme="dark"] .driver-stage.is-done {
+    color: #b8e6c6;
+}
+
+html[data-theme="dark"] .driver-stage.is-done .driver-stage-mark {
+    background: #123124;
+    color: #b8e6c6;
+}
+
+html[data-theme="dark"] .driver-stage.is-current {
+    color: #eaf2fb;
+}
+
+html[data-theme="dark"] .driver-stage.is-current .driver-stage-mark {
+    background: #12314f;
+    color: #bfe0ff;
+}
+
+html[data-theme="dark"] .driver-trip-log {
+    background: #0f1b2b;
+    border-left-color: #2f9df0;
+}
+
+html[data-theme="dark"] .driver-trip-fuel,
+html[data-theme="dark"] .driver-trip-attachment {
+    background: #0f1b2b;
+}
+
+html[data-theme="dark"] .driver-gps-live {
+    background: #0f1b2b;
+    border-color: #2b4767;
+}
+
+/* Large text mode */
+html[data-text-size="large"] body {
+    font-size: 18px;
+}
+
+html[data-text-size="large"] .driver-eyebrow {
+    font-size: 13px;
+}
+
+html[data-text-size="large"] .driver-status {
+    min-height: 34px;
+    font-size: 14px;
+}
+
+html[data-text-size="large"] .driver-facts dt,
+html[data-text-size="large"] .driver-panel-title p,
+html[data-text-size="large"] .driver-section-heading p,
+html[data-text-size="large"] .driver-note,
+html[data-text-size="large"] .driver-form label,
+html[data-text-size="large"] .driver-gps-status,
+html[data-text-size="large"] .driver-draft-item-meta {
+    font-size: 15px;
+}
+
+html[data-text-size="large"] .driver-facts dd,
+html[data-text-size="large"] .driver-card-heading h2,
+html[data-text-size="large"] .driver-section-heading h2,
+html[data-text-size="large"] .driver-panel-title h2,
+html[data-text-size="large"] .driver-suggestion-item p,
+html[data-text-size="large"] .driver-logs p {
+    font-size: 17px;
+}
+
+html[data-text-size="large"] .driver-form label,
+html[data-text-size="large"] .driver-control,
+html[data-text-size="large"] .driver-button {
+    font-size: 18px;
+}
+
+html[data-text-size="large"] .driver-control {
+    min-height: 54px;
+}
+
+html[data-text-size="large"] .driver-button {
+    min-height: 52px;
+}
+
+html[data-text-size="large"] .driver-card-actions .driver-button {
+    min-height: 50px;
+    font-size: 17px;
+}
+
+html[data-text-size="large"] .driver-bottom-nav a,
+html[data-text-size="large"] .driver-bottom-nav button {
+    font-size: 14px;
+}
+
+html[data-text-size="large"] .driver-bottom-nav svg {
+    width: 26px;
+    height: 26px;
+}
+
+html[data-text-size="large"] .driver-sticky-cta-copy small {
+    font-size: 14px;
+}
+
+html[data-text-size="large"] .driver-sticky-cta-copy strong {
+    font-size: 18px;
+}
+
+html[data-text-size="large"] .driver-sticky-cta .driver-button {
+    font-size: 17px;
+}
+
+html[data-text-size="large"] .driver-gps-facts dt,
+html[data-text-size="large"] .driver-gps-facts dd,
+html[data-text-size="large"] .driver-trip-facts dt,
+html[data-text-size="large"] .driver-trip-facts dd,
+html[data-text-size="large"] .driver-trip-log p,
+html[data-text-size="large"] .driver-trip-fuel div span,
+html[data-text-size="large"] .driver-trip-attachment div span {
+    font-size: 16px;
+}
+
+html[data-text-size="xlarge"] body {
+    font-size: 20px;
+}
+
+html[data-text-size="xlarge"] .driver-eyebrow {
+    font-size: 14px;
+}
+
+html[data-text-size="xlarge"] .driver-status {
+    min-height: 38px;
+    font-size: 15px;
+}
+
+html[data-text-size="xlarge"] .driver-facts dt,
+html[data-text-size="xlarge"] .driver-panel-title p,
+html[data-text-size="xlarge"] .driver-section-heading p,
+html[data-text-size="xlarge"] .driver-note,
+html[data-text-size="xlarge"] .driver-form label,
+html[data-text-size="xlarge"] .driver-gps-status,
+html[data-text-size="xlarge"] .driver-draft-item-meta {
+    font-size: 17px;
+}
+
+html[data-text-size="xlarge"] .driver-facts dd,
+html[data-text-size="xlarge"] .driver-card-heading h2,
+html[data-text-size="xlarge"] .driver-section-heading h2,
+html[data-text-size="xlarge"] .driver-panel-title h2,
+html[data-text-size="xlarge"] .driver-suggestion-item p {
+    font-size: 19px;
+}
+
+html[data-text-size="xlarge"] .driver-form label,
+html[data-text-size="xlarge"] .driver-control,
+html[data-text-size="xlarge"] .driver-button {
+    font-size: 20px;
+}
+
+html[data-text-size="xlarge"] .driver-control {
+    min-height: 60px;
+}
+
+html[data-text-size="xlarge"] .driver-button {
+    min-height: 58px;
+}
+
+html[data-text-size="xlarge"] .driver-card-actions .driver-button {
+    min-height: 54px;
+    font-size: 19px;
+}
+
+html[data-text-size="xlarge"] .driver-bottom-nav a,
+html[data-text-size="xlarge"] .driver-bottom-nav button {
+    font-size: 15px;
+}
+
+html[data-text-size="xlarge"] .driver-bottom-nav svg {
+    width: 28px;
+    height: 28px;
+}
+
+html[data-text-size="xlarge"] .driver-sticky-cta-copy small {
+    font-size: 16px;
+}
+
+html[data-text-size="xlarge"] .driver-sticky-cta-copy strong {
+    font-size: 20px;
+}
+
+html[data-text-size="xlarge"] .driver-sticky-cta .driver-button {
+    font-size: 19px;
+}
+
+@media (max-width: 600px) {
+    .driver-trip-header {
+        gap: 8px;
+    }
+
+    .driver-back-link {
+        font-size: 13px;
+    }
+
+    .driver-trip-hero {
+        padding: 16px;
+    }
+
+    .driver-trip-hero h1 {
+        font-size: 30px;
+    }
+
+    .driver-trip-facts,
+    .driver-trip-gps-facts {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .driver-trip-actions .driver-button {
+        flex-basis: 100%;
+    }
+
+    .driver-trip-finish {
+        flex-basis: 100%;
+    }
+
+    .driver-notification-fullscreen {
+        width: 100%;
+        max-width: none;
+        height: 100dvh;
+        max-height: 100dvh;
+        margin: 0;
+        border-radius: 0;
+    }
+
+    .driver-notification-fullscreen-head {
+        padding: 16px 16px 12px;
+    }
+
+    .driver-notification-fullscreen-head h2 {
+        font-size: 20px;
+    }
+
+    .driver-notification-fullscreen .driver-notification-list {
+        padding: 0 16px 16px;
+    }
+
+    .driver-offline-banner {
+        right: 10px;
+        bottom: calc(72px + env(safe-area-inset-bottom));
+        left: 10px;
+    }
+
+    body.has-offline-banner .driver-sticky-cta {
+        bottom: calc(72px + 82px + env(safe-area-inset-bottom));
+    }
+
+    .driver-draft-item {
+        padding: 12px 0;
+    }
+
+    .driver-draft-actions button {
+        flex: 1 1 auto;
+    }
+
+    .driver-gps-live {
+        padding: 12px;
+    }
+}
+
+@media (min-width: 601px) {
+    .driver-notification-fullscreen {
+        height: min(88vh, 900px);
+    }
+}
+/* Guarantee 44px touch targets for the new detail links and existing buttons */
+html body .driver-button,
+html body .driver-card-actions .driver-button,
+html body .driver-active-hero-actions .driver-button,
+html body .driver-sticky-cta .driver-button {
+    min-height: 44px;
+}
+
+html body .driver-recent-detail-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: #0b5cab;
+    font-size: 13px;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+
+/* Theme quick toggle (header) - chuyển sáng/tối */
+.driver-theme-toggle {
+    display: grid;
+    width: 40px;
+    height: 38px;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+.driver-theme-toggle:hover {
+    background: #ffffff1f;
+}
+.driver-theme-toggle:focus-visible {
+    outline: 3px solid #1e88e5;
+    outline-offset: 2px;
+}
+.driver-theme-toggle .theme-icon {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.driver-theme-toggle .theme-icon-sun {
+    display: none;
+}
+.driver-theme-toggle .theme-icon-moon {
+    display: block;
+}
+html[data-theme="dark"] .driver-theme-toggle .theme-icon-sun {
+    display: block;
+}
+html[data-theme="dark"] .driver-theme-toggle .theme-icon-moon {
+    display: none;
+}
+
+/* ======================================================================
+   P2 – Tinh gọn trang chủ tài xế trên điện thoại (mobile-first)
+   ====================================================================== */
+
+/* Khối tổng quan có tiêu đề + link lịch sử thao tác */
+.driver-stats-wrap {
+    margin: 0 0 18px;
+}
+
+.driver-stats-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 2px 8px;
+}
+
+.driver-stats-title {
+    color: #486581;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.driver-stats-history {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    color: #0b5cab;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.driver-stats-history:hover {
+    text-decoration: underline;
+}
+
+.driver-stats-history svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.driver-stats-wrap .driver-stats {
+    margin: 0;
+}
+
+/* Nhãn ngắn chỉ dùng trên điện thoại */
+.driver-stat-label-short {
+    display: none;
+}
+
+/* Khối gập được (details) */
+.driver-fold > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.driver-fold > summary::-webkit-details-marker {
+    display: none;
+}
+
+.driver-fold .driver-panel-title {
+    flex: 1 1 auto;
+}
+
+.driver-fold-chevron {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    color: #5b7ea5;
+    transition: transform .2s ease;
+}
+
+.driver-fold[open] > .driver-fold-summary .driver-fold-chevron {
+    transform: rotate(180deg);
+}
+
+.driver-fold-summary {
+    margin: 0;
+}
+
+.driver-fold[open] > .driver-fold-summary {
+    margin-bottom: 10px;
+}
+
+/* Gập form gửi đề xuất */
+.driver-suggestion-compose > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.driver-suggestion-compose > summary::-webkit-details-marker {
+    display: none;
+}
+
+.driver-suggestion-compose h3 {
+    margin: 0;
+}
+
+.driver-suggestion-compose[open] > summary {
+    margin-bottom: 9px;
+}
+
+.driver-suggestion-compose .driver-fold-chevron {
+    width: 18px;
+    height: 18px;
+}
+
+.driver-link-button {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #0b5cab;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.driver-link-button:focus-visible {
+    outline: 3px solid #1e88e5;
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    /* Khung trang */
+    .driver-shell {
+        width: calc(100% - 20px);
+        padding: 10px 0 24px;
+    }
+
+    /* Header gọn: ẩn tên + nút thoát (đã có trong mục "Tôi") */
+    .driver-header {
+        min-height: 56px;
+        padding: 6px 12px;
+    }
+
+    .driver-header-actions {
+        gap: 2px;
+    }
+
+    .driver-account {
+        display: none;
+    }
+
+    .driver-theme-toggle {
+        width: 38px;
+        height: 38px;
+    }
+
+    .driver-notifications {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        min-height: 38px;
+    }
+
+    .driver-account-avatar {
+        width: 30px;
+        height: 30px;
+    }
+
+    /* Lời chào: một dải ngắn, nút làm mới dạng icon */
+    .driver-welcome {
+        min-height: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+        padding: 12px 14px;
+        border-radius: 14px;
+    }
+
+    .driver-welcome-copy {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .driver-welcome .driver-eyebrow,
+    .driver-welcome p,
+    .driver-welcome-art {
+        display: none;
+    }
+
+    .driver-welcome h1 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.3;
+    }
+
+    .driver-welcome .driver-refresh-button {
+        display: inline-flex;
+        width: 38px;
+        min-width: 38px;
+        height: 38px;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border-color: #ffffff59;
+        border-radius: 50%;
+        background: #ffffff1f;
+        color: #fff;
+    }
+
+    .driver-welcome .driver-refresh-label {
+        display: none;
+    }
+
+    .driver-welcome .driver-refresh-button svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    /* Tổng quan: 4 ô gọn trên một hàng */
+    .driver-stats-wrap {
+        margin-bottom: 12px;
+    }
+
+    .driver-stats-head {
+        margin: 0 2px 6px;
+    }
+
+    .driver-stats-title {
+        font-size: 11px;
+    }
+
+    .driver-stats-history {
+        min-height: 28px;
+        font-size: 12px;
+    }
+
+    .driver-stats-history svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    .driver-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0;
+        padding: 8px 2px;
+        border: 1px solid #e0e9f5;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 3px 12px #164c850d;
+    }
+
+    .driver-stat-card {
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 4px 3px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        text-align: center;
+    }
+
+    .driver-stat-card + .driver-stat-card {
+        border-left: 0;
+    }
+
+    .driver-stat-icon {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+    }
+
+    .driver-stat-icon svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .driver-stat-copy {
+        align-items: center;
+        justify-items: center;
+        gap: 0;
+        text-align: center;
+    }
+
+    .driver-stat-copy > strong {
+        order: -1;
+    }
+
+    .driver-stat-copy > .driver-stat-label {
+        color: #5b708c;
+        font-size: 11px;
+        font-weight: 650;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    .driver-stat-label-full {
+        display: none;
+    }
+
+    .driver-stat-label-short {
+        display: inline;
+    }
+
+    .driver-stat-copy strong {
+        font-size: 18px;
+        line-height: 1.15;
+    }
+
+    .driver-stat-copy small {
+        display: none;
+    }
+
+    /* Thao tác nhanh: lưới 2 cột, bỏ mô tả dài */
+    .driver-quick-actions {
+        margin-bottom: 12px;
+    }
+
+    .driver-quick-heading {
+        margin: 0 2px 6px;
+    }
+
+    .driver-quick-heading p {
+        display: none;
+    }
+
+    .driver-quick-title h2 {
+        font-size: 15px;
+    }
+
+    .driver-action-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .driver-action-card {
+        min-height: 58px;
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 10px;
+        border-radius: 12px;
+    }
+
+    .driver-action-card:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .driver-action-icon {
+        flex: 0 0 34px;
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+    }
+
+    .driver-action-icon svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .driver-action-copy {
+        gap: 0;
+        padding: 0 14px 0 0;
+    }
+
+    .driver-action-copy strong {
+        font-size: 12.5px;
+        line-height: 1.3;
+    }
+
+    .driver-action-copy small {
+        display: none;
+    }
+
+    .driver-action-arrow {
+        right: 6px;
+        font-size: 18px;
+    }
+
+    /* Panel gọn hơn */
+    .driver-panel {
+        padding: 12px;
+    }
+
+    .driver-panel-heading {
+        margin-bottom: 8px;
+    }
+
+    .driver-panel-title h2 {
+        font-size: 15px;
+    }
+
+    .driver-panel-title p {
+        font-size: 11.5px;
+    }
+
+    .driver-assignment-card {
+        padding: 12px;
+    }
+
+    .driver-assignment-list {
+        gap: 10px;
+    }
+
+    /* "Xem chi tiết chuyến" thành liên kết gọn thay vì nút lớn */
+    .driver-assignment-details > summary.driver-button.secondary {
+        min-height: 38px;
+        justify-content: flex-start;
+        padding: 4px 0;
+        border: 0;
+        background: transparent;
+        color: #0b5cab;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    /* Nút báo bận gọn trong thẻ chuyến */
+    .driver-assignment-report {
+        margin-top: 10px;
+        padding-top: 2px;
+        border-top: 1px dashed #dbe5f0;
+    }
+
+    .driver-assignment-report > summary {
+        min-height: 44px;
+        justify-content: flex-start;
+        padding: 8px 0;
+        color: #0b5cab;
+        font-size: 13px;
+    }
+
+    .driver-assignment-report[open] > summary {
+        padding-bottom: 2px;
+    }
+
+    /* GPS: gập lại, bỏ hình trang trí */
+    .driver-gps-panel {
+        min-height: 0;
+        padding: 0;
+    }
+
+    .driver-gps-panel .driver-fold-summary {
+        margin: 0;
+        padding: 12px;
+    }
+
+    .driver-gps-panel[open] .driver-fold-summary,
+    .driver-gps-panel .driver-fold[open] > .driver-fold-summary {
+        margin-bottom: 0;
+    }
+
+    .driver-gps-panel .driver-fold-body {
+        padding: 0 12px 12px;
+    }
+
+    .driver-gps-art {
+        display: none;
+    }
+
+    .driver-gps-status {
+        max-width: none;
+        font-size: 12.5px;
+    }
+
+    .driver-gps-controls {
+        gap: 8px;
+    }
+
+    .driver-gps-controls label {
+        flex-basis: 100%;
+    }
+
+    .driver-gps-live {
+        margin-top: 10px;
+        padding: 12px;
+    }
+
+    .driver-gps-facts {
+        gap: 8px 12px;
+    }
+
+    /* Chuyến gần đây: sửa tràn ngang và xếp dọc */
+    .driver-recent-row {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: 4px;
+        padding: 10px 2px;
+    }
+
+    .driver-recent-row strong {
+        white-space: normal;
+    }
+
+    .driver-recent-row > span:nth-child(2) {
+        font-size: 12.5px;
+    }
+
+    .driver-recent-main {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    html body .driver-recent-detail-link {
+        min-height: 36px;
+        font-size: 13px;
+    }
+
+    .driver-recent-row .driver-inline-details > summary {
+        min-height: 36px;
+        justify-content: flex-start;
+        padding: 2px 0;
+        color: #2f5e93;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .driver-recent-row .driver-inline-details {
+        margin-top: 0;
+        border-top: 0;
+    }
+
+    .driver-recent-list .driver-recent-row:nth-of-type(n+4) {
+        display: none;
+    }
+
+    .driver-recent-list.is-expanded .driver-recent-row:nth-of-type(n+4) {
+        display: grid;
+    }
+
+    /* Đề xuất: chỉ hiện 3 mục gần nhất, có nút mở rộng */
+    .driver-suggestion-item {
+        padding: 10px 0;
+    }
+
+    .driver-suggestion-history .driver-suggestion-item:nth-of-type(n+4) {
+        display: none;
+    }
+
+    .driver-suggestion-history.is-expanded .driver-suggestion-item:nth-of-type(n+4) {
+        display: block;
+    }
+
+    .driver-suggestion-compose-summary h3 {
+        font-size: 14px;
+    }
+}
+
+/* Dark theme cho các khối mới */
+html[data-theme="dark"] .driver-stats-title {
+    color: #9fb2c6;
+}
+
+html[data-theme="dark"] .driver-stats-history,
+html[data-theme="dark"] .driver-link-button {
+    color: #7fc0ff;
+}
+
+html[data-theme="dark"] .driver-action-copy strong {
+    color: #e6eefc;
+}
+
+html[data-theme="dark"] .driver-stat-copy strong {
+    color: #7fc0ff;
+}
+
+html[data-theme="dark"] .driver-suggestion-item .driver-card-heading strong {
+    color: #eaf2fb;
+}
+
+html[data-theme="dark"] .driver-admin-response {
+    background: #12314f;
+    color: #cfe4ff;
+}
+
+html[data-theme="dark"] .driver-fold-chevron {
+    color: #9fb2c6;
+}
+
+html[data-theme="dark"] .driver-assignment-report > summary,
+html[data-theme="dark"] .driver-recent-detail-link,
+html[data-theme="dark"] .driver-recent-row .driver-inline-details > summary {
+    color: #7fc0ff;
+}
+
+@media (max-width: 600px) {
+    html[data-theme="dark"] .driver-stats {
+        border-color: #243954;
+        background: #111c2e;
+        box-shadow: none;
+    }
+
+    html[data-theme="dark"] .driver-stat-card + .driver-stat-card {
+        border-left-color: #243954;
+    }
+
+    html[data-theme="dark"] .driver-stat-copy > .driver-stat-label {
+        color: #a9b9cc;
+    }
+
+    html[data-theme="dark"] .driver-assignment-report {
+        border-top-color: #243954;
+    }
+
+    html[data-theme="dark"] .driver-assignment-details > summary.driver-button.secondary {
+        color: #7fc0ff;
+        background: transparent;
+    }
+}
+
+/* Desktop polish: tránh hình trang trí đè lên nút làm mới và tránh panel bị kéo cao */
+.driver-welcome-art {
+    right: 190px;
+}
+
+.driver-dashboard-grid {
+    align-items: start;
+}
+
+.driver-gps-art {
+    display: none;
+}
+
+.driver-assignment-report {
+    margin-top: 10px;
+    padding-top: 2px;
+    border-top: 1px dashed #dbe5f0;
+}
+
+.driver-assignment-report > summary {
+    min-height: 44px;
+    justify-content: flex-start;
+    padding: 8px 0;
+    color: #0b5cab;
+    font-size: 13.5px;
+}
+
+@media (max-width: 600px) {
+    .driver-welcome-art {
+        right: -18px;
+    }
+}
+
+@media (max-width: 380px) {
+    .driver-stat-card {
+        padding: 4px 2px;
+    }
+
+    .driver-stat-copy > .driver-stat-label {
+        font-size: 10px;
+        letter-spacing: -.1px;
+    }
+}

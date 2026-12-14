@@ -36,6 +36,8 @@ urlpatterns = [
     path('maintenance/', include('apps.maintenance.urls')),
     path('finance/', include('apps.finance.urls')),
     path('accounts/users/', include('apps.accounts.urls')),
+    # Driver portal URLs
+    path('driver/', include('apps.operations.driver_urls')),
 ]
 
 if settings.DEBUG:
