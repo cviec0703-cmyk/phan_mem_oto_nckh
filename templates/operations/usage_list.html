@@ -5,10 +5,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quản lý sử dụng phương tiện</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
-    <link rel="stylesheet" href="{% static 'css/operations.css' %}">
+    <link rel="stylesheet" href="{% static 'css/operations.css' %}?v=usage-analytics-3">
 </head>
 <body>
 <aside class="sidebar">
@@ -26,15 +26,15 @@
         <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
         <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
     </nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
-    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+    <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="usage-page">
         <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Quản lý sử dụng</div>
         <div class="usage-heading">
             <div class="usage-title"><span class="title-icon">▰</span><div><h1>Quản lý sử dụng</h1><p>Theo dõi quá trình khai thác, sử dụng phương tiện ô tô</p></div></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="usage-actions">
                 <a class="btn" href="{% url 'attachment_review_queue' %}">🧾 Duyệt chứng từ</a>
                 <a class="btn" href="{% url 'gps_monitor' %}">◉ Giám sát GPS</a>
                 <a class="btn primary usage-export" href="{% url 'usage_export' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">⇩ Xuất báo cáo</a>
@@ -57,7 +57,7 @@
             <a class="btn reset" href="{% url 'usage_list' %}">↻ Đặt lại</a>
         </form>
         <div class="usage-grid">
-            <article class="trip-card usage-trip-list">
+            <article class="trip-card usage-trip-list analytics-table">
                 <div class="card-heading"><h3>Danh sách chuyến đi</h3><span>{{ trips.paginator.count }} chuyến</span></div>
                 <div class="table-scroll"><table class="trip-table">
                     <thead><tr><th>STT</th><th>Mã chuyến</th><th>Phương tiện</th><th>Lái xe</th><th>Thời gian</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
@@ -77,27 +77,40 @@
                 </table></div>
                 <div class="table-footer"><span>Hiển thị {{ trips.start_index }}–{{ trips.end_index }} / {{ trips.paginator.count }} kết quả</span><div class="pagination">{% if page_obj.has_previous %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}">‹</a>{% endif %}{% for number in page_obj.paginator.page_range %}{% if number == page_obj.number %}<strong>{{ number }}</strong>{% elif number <= 5 or number == page_obj.paginator.num_pages %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ number }}">{{ number }}</a>{% endif %}{% endfor %}{% if page_obj.has_next %}<a href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}">›</a>{% endif %}</div></div>
             </article>
-            <article class="usage-chart">
-                <div class="card-heading"><h3>Thống kê lượt sử dụng theo đơn vị</h3></div>
-                <div class="bar-chart">
+            <article class="usage-chart analytics-card">
+                <div class="analytics-heading"><span aria-hidden="true">▥</span><h3>Thống kê lượt sử dụng theo đơn vị</h3></div>
+                <div class="chart-summary"><span class="chart-summary-icon" aria-hidden="true">▦</span><div><strong>{{ total_trips }}</strong><span>Lượt sử dụng</span></div></div>
+                <div class="bar-chart" role="img" aria-label="Biểu đồ lượt sử dụng theo đơn vị">
                     {% for unit in unit_usage %}
                         <div class="bar-column"><strong>{{ unit.trip_count }}</strong><div class="bar" style="height:{{ unit.bar_height }}px"></div><span>{{ unit.name|truncatechars:16 }}</span></div>
                     {% empty %}<p class="empty-row">Chưa có dữ liệu thống kê.</p>{% endfor %}
                 </div>
             </article>
-            <article class="usage-status-card">
-                <div class="card-heading"><h3>Tình trạng sử dụng phương tiện</h3></div>
-                <div class="usage-status-counts"><div><strong>{{ completed_count }}</strong><span>Hoàn thành</span></div><div><strong>{{ in_progress_count }}</strong><span>Đang thực hiện</span></div><div><strong>{{ overdue_count }}</strong><span>Quá hạn</span></div></div>
-                <div class="status-legend"><div><i class="done"></i><span>Hoàn thành</span><strong>{{ completed_count }}</strong></div><div><i class="progress"></i><span>Đang thực hiện</span><strong>{{ in_progress_count }}</strong></div><div><i class="overdue"></i><span>Quá hạn</span><strong>{{ overdue_count }}</strong></div></div>
-            </article>
-            <article class="usage-alerts">
-                <div class="card-heading"><h3>Cảnh báo chưa xử lý</h3></div>
-                {% for alert in active_alerts %}
-                    <div class="alert-row {% if alert.severity == 'HIGH' or alert.severity == 'CRITICAL' %}red{% elif alert.severity == 'WARNING' %}orange{% else %}blue{% endif %}">
-                        <span>!</span><div><strong>{{ alert.title }}</strong><small>{{ alert.created_at|date:"d/m/Y H:i" }}{% if alert.vehicle %} · {{ alert.vehicle.plate_number }}{% elif alert.trip %} · {{ alert.trip.vehicle.plate_number }}{% endif %}</small></div>
-                        {% if alert.trip_id %}<a href="{% url 'usage_detail' alert.trip_id %}?tab=alerts" aria-label="Mở cảnh báo">›</a>{% endif %}
+            <article class="usage-status-card analytics-card">
+                <div class="analytics-heading"><span aria-hidden="true">◕</span><h3>Tình trạng chuyến đi</h3></div>
+                <div class="status-chart-body">
+                    <div class="donut-status" role="img" aria-label="{{ status_total }} chuyến: {{ completed_count }} hoàn thành, {{ in_progress_count }} đang thực hiện, {{ overdue_count }} quá hạn, {{ cancelled_count }} đã hủy" style="--completed-angle:{{ completed_angle }}deg;--progress-angle:{{ progress_angle }}deg;--overdue-angle:{{ overdue_angle }}deg">
+                        <div class="donut-center"><strong>{{ status_total }}</strong><small>Tổng chuyến</small></div>
                     </div>
-                {% empty %}<p class="no-alerts">Không có cảnh báo chưa xử lý.</p>{% endfor %}
+                    <div class="status-legend">
+                        <div><i class="done"></i><span>Hoàn thành</span><strong>{{ completed_count }}</strong></div>
+                        <div><i class="progress"></i><span>Đang thực hiện</span><strong>{{ in_progress_count }}</strong></div>
+                        <div><i class="overdue"></i><span>Quá hạn</span><strong>{{ overdue_count }}</strong></div>
+                        <div><i class="cancelled"></i><span>Đã hủy</span><strong>{{ cancelled_count }}</strong></div>
+                    </div>
+                </div>
+                <div class="usage-status-counts"><div><strong>{{ completed_count }}</strong><span>Hoàn thành</span></div><div><strong>{{ in_progress_count }}</strong><span>Đang chạy</span></div><div><strong>{{ overdue_count }}</strong><span>Quá hạn</span></div></div>
+            </article>
+            <article class="usage-alerts analytics-card">
+                <div class="alerts-heading"><span aria-hidden="true">●</span><h3>Cảnh báo chưa xử lý</h3><span class="alert-count">{{ active_alerts|length }}</span></div>
+                <div class="alert-list">
+                    {% for alert in active_alerts %}
+                        <div class="alert-row {% if alert.severity == 'HIGH' or alert.severity == 'CRITICAL' %}red{% elif alert.severity == 'WARNING' %}orange{% else %}blue{% endif %}">
+                            <span class="alert-mark" aria-hidden="true">!</span><div class="alert-copy"><strong>{{ alert.title }}</strong><small>{{ alert.created_at|date:"H:i d/m/Y" }}{% if alert.vehicle %} · {{ alert.vehicle.plate_number }}{% elif alert.trip %} · {{ alert.trip.vehicle.plate_number }}{% endif %}</small></div>
+                            {% if alert.trip_id %}<a href="{% url 'usage_detail' alert.trip_id %}?tab=alerts" aria-label="Mở cảnh báo: {{ alert.title }}">›</a>{% endif %}
+                        </div>
+                    {% empty %}<p class="no-alerts">Không có cảnh báo chưa xử lý.</p>{% endfor %}
+                </div>
             </article>
         </div>
     </section>

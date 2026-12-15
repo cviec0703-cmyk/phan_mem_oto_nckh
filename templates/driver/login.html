@@ -23,7 +23,7 @@
             <input id="id_password" name="password" type="password" autocomplete="current-password" required>
             <button class="driver-button primary" type="submit">Đăng nhập</button>
         </form>
-        <a class="driver-back-link" href="{{ ADMIN_PORTAL_URL }}">Quay về trang quản lý</a>
+        {% if ADMIN_PORTAL_URL and not request.is_secure %}<a class="driver-back-link" href="{{ ADMIN_PORTAL_URL }}">Quay về trang quản lý</a>{% endif %}
     </main>
 </body>
 </html>

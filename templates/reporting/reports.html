@@ -1,14 +1,14 @@
 <!doctype html>
-{% load static %}
+{% load static reporting_tags %}
 <html lang="vi">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Thống kê, báo cáo | {{ system_configuration.system_name }}</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
-    <link rel="stylesheet" href="{% static 'css/reports.css' %}">
+    <link rel="stylesheet" href="{% static 'css/reports.css' %}?v=anomaly-table-1">
 </head>
 <body>
 <aside class="sidebar">
@@ -30,14 +30,13 @@
         <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
         <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
     </nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
     <header class="topbar">
         <h1>Thống kê, báo cáo</h1>
         <div class="top-actions">
-            <div class="avatar">{{ request.user.username|slice:":1"|upper }}</div>
-            <div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Báo cáo nghiệp vụ</small></div>
+            {% include "includes/admin_account_identity.html" %}
         </div>
     </header>
     <section class="content report-content">
@@ -49,7 +48,7 @@
             <span class="period-label">{{ start|date:"d/m/Y" }} – {{ end|date:"d/m/Y" }}</span>
         </div>
 
-        <form class="report-filters" method="get">
+        <form class="report-filters" id="report-filters" method="get">
             <div class="filter-field">
                 <label for="{{ filters_form.start.id_for_label }}">{{ filters_form.start.label }}</label>
                 {{ filters_form.start }}
@@ -127,11 +126,11 @@
         <div class="report-section-title"><h3>Nhiên liệu và chi phí</h3><span>Không cộng gộp các sổ chi phí để tránh tính trùng</span></div>
         <div class="report-kpis cost-kpis">
             <article class="report-kpi"><span class="kpi-symbol blue-symbol">⛽</span><div><small>Nhiên liệu cấp phát</small><strong>{{ fuel_liters|floatformat:1 }} <small>lít</small></strong></div></article>
-            <article class="report-kpi"><span class="kpi-symbol green-symbol">₫</span><div><small>Chi phí nhiên liệu</small><strong>{{ fuel_amount|floatformat:0 }} <small>đ</small></strong></div></article>
-            <article class="report-kpi"><span class="kpi-symbol amber-symbol">₫</span><div><small>Chi phí khác</small><strong>{{ other_expense_amount|floatformat:0 }} <small>đ</small></strong></div></article>
-            <article class="report-kpi"><span class="kpi-symbol purple-symbol">⚒</span><div><small>Bảo dưỡng / sửa chữa</small><strong>{{ maintenance_count }} / {{ repair_count }}</strong><small class="cost-caption">Chi phí: {{ maintenance_amount|floatformat:0 }} đ / {{ repair_amount|floatformat:0 }} đ</small></div></article>
+            <article class="report-kpi"><span class="kpi-symbol green-symbol">₫</span><div><small>Chi phí nhiên liệu</small><strong>{{ fuel_amount|vnd }} <small>đ</small></strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol amber-symbol">₫</span><div><small>Chi phí khác</small><strong>{{ other_expense_amount|vnd }} <small>đ</small></strong></div></article>
+            <article class="report-kpi"><span class="kpi-symbol purple-symbol">⚒</span><div><small>Bảo dưỡng / sửa chữa</small><strong>{{ maintenance_count }} / {{ repair_count }}</strong><small class="cost-caption">Chi phí: {{ maintenance_amount|vnd }} đ / {{ repair_amount|vnd }} đ</small></div></article>
         </div>
-        <p class="report-note">Chi phí kỹ thuật ghi sổ riêng: {{ technical_amount|floatformat:0 }} đ ({{ technical_cost_count }} khoản). Mục này không cộng vào chi phí bảo dưỡng/sửa chữa vì có thể ghi nhận cùng một nghiệp vụ.</p>
+        <p class="report-note">Chi phí kỹ thuật ghi sổ riêng: {{ technical_amount|vnd }} đ ({{ technical_cost_count }} khoản). Mục này không cộng vào chi phí bảo dưỡng/sửa chữa vì có thể ghi nhận cùng một nghiệp vụ.</p>
 
         <div class="report-panels">
             <article class="report-panel">
@@ -152,13 +151,19 @@
             </article>
         </div>
 
-        <article class="report-panel" style="margin-top:16px;">
-            <div class="panel-heading">
-                <div><h3>Cảnh báo bất thường (ưu tiên thấp)</h3><p>Phát hiện nhanh vượt định mức nhiên liệu và bất thường số km.</p></div>
-                <span class="panel-icon">!</span>
+        <article class="report-panel anomaly-panel">
+            <div class="anomaly-heading">
+                <span class="anomaly-heading-icon" aria-hidden="true">!</span>
+                <div class="anomaly-heading-copy">
+                    <h3>Cảnh báo bất thường (ưu tiên thấp)</h3>
+                    <p>Phát hiện nhanh vượt định mức nhiên liệu và bất thường số km.</p>
+                </div>
+                <a class="anomaly-filter-button" href="#report-filters" aria-label="Đi tới bộ lọc báo cáo" title="Đi tới bộ lọc báo cáo">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.1l-3.6 1.8v-6.9L4 5z"></path></svg>
+                </a>
             </div>
-            <div class="table-scroll">
-                <table>
+            <div class="table-scroll anomaly-table-scroll">
+                <table class="anomaly-table">
                     <thead><tr><th>Loại</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
                     <tbody>
                     {% for a in anomalies %}
@@ -172,6 +177,14 @@
                     {% endfor %}
                     </tbody>
                 </table>
+            </div>
+            <div class="anomaly-table-footer">
+                <span>Hiển thị {% if anomalies %}1–{{ anomalies|length }}{% else %}0{% endif %} trong {{ anomalies|length }} kết quả</span>
+                <nav class="anomaly-pagination" aria-label="Phân trang cảnh báo">
+                    <button type="button" aria-label="Trang trước" disabled>&lsaquo;</button>
+                    <button type="button" class="current-page" aria-current="page">1</button>
+                    <button type="button" aria-label="Trang sau" disabled>&rsaquo;</button>
+                </nav>
             </div>
         </article>
 
@@ -196,9 +209,9 @@
                             <td>{{ row.maintenance }}</td><td>{{ row.trips }}</td><td>{{ row.completed_trips }}</td>
                             <td>{{ row.in_progress_trips }}</td><td>{{ row.overdue_trips }}</td><td>{{ row.cancelled_trips }}</td>
                             <td>{{ row.distance_km }}</td><td>{{ row.pending_orders }}</td><td>{{ row.completed_orders }}</td>
-                            <td>{{ row.fuel_liters|floatformat:1 }}</td><td>{{ row.fuel_amount|floatformat:0 }}</td>
-                            <td>{{ row.other_expenses|floatformat:0 }}</td><td>{{ row.maintenance_cost|floatformat:0 }}</td>
-                            <td>{{ row.repair_cost|floatformat:0 }}</td>
+                            <td>{{ row.fuel_liters|floatformat:1 }}</td><td>{{ row.fuel_amount|vnd }}</td>
+                            <td>{{ row.other_expenses|vnd }}</td><td>{{ row.maintenance_cost|vnd }}</td>
+                            <td>{{ row.repair_cost|vnd }}</td>
                         </tr>
                     {% empty %}
                         <tr><td class="table-empty" colspan="19">Không có dữ liệu cho đơn vị được chọn.</td></tr>

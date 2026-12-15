@@ -5,10 +5,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quản lý kỹ thuật</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
-    <link rel="stylesheet" href="{% static 'css/maintenance.css' %}">
+    <link rel="stylesheet" href="{% static 'css/maintenance.css' %}?v=maintenance-action-icons-1">
 </head>
 <body>
 <aside class="sidebar">
@@ -26,10 +26,10 @@
         <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
         <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
     </nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
-    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+    <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="maintenance-page">
         <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Quản lý kỹ thuật</div>
         <div class="maintenance-heading">
@@ -76,7 +76,7 @@
                         <td>{% if row.inspection %}Hạn {{ row.inspection.expiry_date|date:"d/m/Y" }}<small>{{ row.inspection.result }}</small>{% else %}Chưa ghi nhận{% endif %}</td>
                         <td>{% if row.plan %}{{ row.plan.planned_at|date:"d/m/Y" }}<small>{{ row.plan.get_status_display }}</small>{% elif row.record %}Bảo dưỡng {{ row.record.performed_at|date:"d/m/Y" }}{% else %}Chưa có kế hoạch{% endif %}</td>
                         <td><span class="technical-status {% if row.vehicle.status == 'READY' or row.vehicle.status == 'ASSIGNED' %}status-done{% elif row.vehicle.status == 'MAINTENANCE' or row.has_open_repair %}status-pending{% elif row.vehicle.status == 'RETIRED' %}status-overdue{% else %}status-progress{% endif %}"><i></i>{{ row.vehicle.get_status_display }}</span>{% if row.assessment and not row.assessment.is_ready %}<small>Chưa đạt đánh giá gần nhất</small>{% endif %}</td>
-                        <td class="actions"><a href="?tab=vehicles&selected={{ row.vehicle.pk }}">◉ Chi tiết</a><a href="{% url 'repair_request_create' %}?vehicle={{ row.vehicle.pk }}">Báo hỏng</a></td>
+                        <td class="actions"><a href="?tab=vehicles&selected={{ row.vehicle.pk }}"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6.5" cy="6.5" r="4.25"/><path d="m9.7 9.7 4 4M6.5 4.5v4M4.5 6.5h4"/></svg>Chi tiết</a><a href="{% url 'repair_request_create' %}?vehicle={{ row.vehicle.pk }}"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2v12M3 3h9l-2 2 2 2H3"/></svg>Báo hỏng</a></td>
                     </tr>{% empty %}<tr><td colspan="8" class="empty-row">Không có phương tiện phù hợp.</td></tr>{% endfor %}
                     </tbody></table>
                 {% elif tab == 'plans' %}

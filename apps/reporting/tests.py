@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,6 +21,17 @@ from apps.maintenance.models import (
 )
 from apps.operations.models import DriverGpsPosition, DriverSuggestion, UsageAlert, VehicleTrip
 from apps.vehicles.models import Vehicle
+from apps.reporting.templatetags.reporting_tags import format_vnd
+
+
+class VndFormatTests(SimpleTestCase):
+    def test_formats_large_amounts_with_dot_grouping(self):
+        self.assertEqual(format_vnd(Decimal('205900000')), '205.900.000')
+        self.assertEqual(format_vnd(0), '0')
+
+    def test_rounds_half_up_and_preserves_negative_sign(self):
+        self.assertEqual(format_vnd(Decimal('1234.5')), '1.235')
+        self.assertEqual(format_vnd(Decimal('-1234.5')), '-1.235')
 
 
 class DashboardTests(TestCase):

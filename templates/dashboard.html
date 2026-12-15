@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Trang chủ | {{ system_configuration.system_name }}</title>
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
     <script src="{% static 'js/dashboard-donut.js' %}?v=hover-3" defer></script>
 </head>
@@ -30,7 +30,7 @@
         <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
         <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
     </nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
     <header class="topbar">
@@ -62,14 +62,13 @@
                     </div>
                 </section>
             </div>
-            <div class="avatar">{{ display_name|slice:":1"|upper }}</div>
-            <div class="account-name"><strong>{{ display_name }}</strong><small>{{ position }}</small></div>
+            {% include "includes/admin_account_identity.html" %}
         </div>
     </header>
     <section class="content">
         <div class="welcome">
-            <div><h2>Xin chào, {{ display_name }}!</h2><p>Chào mừng bạn đến với Hệ thống quản lý phương tiện ô tô<br>Công an tỉnh.</p></div>
-            <div class="welcome-time"><span>▣</span> {{ today_label }}</div>
+            <div><h2>Xin chào, {{ display_name }}!</h2><p>Chào mừng bạn đến với Hệ thống quản lý phương tiện ô tô<br>Công an tỉnh Khánh Hòa.</p></div>
+            <div class="welcome-time"><span aria-hidden="true"></span> {{ today_label }}</div>
         </div>
         <div class="kpis">
             <article class="vehicle-kpi"><span class="kpi-icon blue">🚘</span><div><small>Tổng phương tiện</small><strong>{{ total_vehicles }}</strong><small class="kpi-detail">Theo hồ sơ phương tiện</small></div></article>

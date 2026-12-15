@@ -216,6 +216,14 @@ def usage_list(request):
     for row in unit_usage:
         row['name'] = row.pop('unit__name')
         row['bar_height'] = max(8, round(row['trip_count'] * 100 / max_unit_trips)) if max_unit_trips else 8
+    completed_count = trips.filter(status=VehicleTrip.Status.COMPLETED).count()
+    in_progress_count = trips.filter(status=VehicleTrip.Status.IN_PROGRESS).count()
+    overdue_count = trips.filter(status=VehicleTrip.Status.OVERDUE).count()
+    cancelled_count = trips.filter(status=VehicleTrip.Status.CANCELLED).count()
+    status_total = completed_count + in_progress_count + overdue_count + cancelled_count
+    completed_angle = round(completed_count * 360 / status_total) if status_total else 0
+    progress_angle = round((completed_count + in_progress_count) * 360 / status_total) if status_total else 0
+    overdue_angle = round((completed_count + in_progress_count + overdue_count) * 360 / status_total) if status_total else 0
     context = {
         'trips': page,
         'page_obj': page,
@@ -223,9 +231,14 @@ def usage_list(request):
         'filters': filters,
         'statuses': VehicleTrip.Status.choices,
         'total_trips': trips.count(),
-        'completed_count': trips.filter(status=VehicleTrip.Status.COMPLETED).count(),
-        'in_progress_count': trips.filter(status=VehicleTrip.Status.IN_PROGRESS).count(),
-        'overdue_count': trips.filter(status=VehicleTrip.Status.OVERDUE).count(),
+        'completed_count': completed_count,
+        'in_progress_count': in_progress_count,
+        'overdue_count': overdue_count,
+        'cancelled_count': cancelled_count,
+        'status_total': status_total,
+        'completed_angle': completed_angle,
+        'progress_angle': progress_angle,
+        'overdue_angle': overdue_angle,
         'unit_usage': unit_usage,
         'active_alerts': active_alerts,
         'query_string': request.GET.copy(),

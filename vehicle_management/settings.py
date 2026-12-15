@@ -68,7 +68,7 @@ if os.getenv('DJANGO_SECURE_SSL', '0').lower() in ('1', 'true', 'yes'):
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'vehicle_management.apps.TransportationAdminConfig',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -82,9 +82,6 @@ INSTALLED_APPS = [
     'apps.finance',
     'apps.reporting',
 ]
-
-# Custom admin site for transportation management
-DEFAULT_ADMIN_SITE = 'apps.accounts.custom_admin.transportation_admin_site'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -112,6 +109,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.accounts.context_processors.system_configuration',
+                'apps.accounts.context_processors.admin_account_identity',
             ],
         },
     },

@@ -106,6 +106,8 @@ class UsageWorkflowTests(TestCase):
         self.assertContains(response, 'CV-U-001')
         self.assertNotContains(response, 'CV-U-002')
         self.assertEqual(response.context['total_trips'], 1)
+        self.assertEqual(response.context['status_total'], 1)
+        self.assertEqual(response.context['completed_angle'], 360)
 
     def test_anonymous_user_is_redirected_to_login(self):
         self.client.logout()
@@ -325,6 +327,9 @@ class DriverPortalTests(TestCase):
         self.assertContains(response, 'Ghi nhận tiếp nhiên liệu')
         self.assertContains(response, 'Chia sẻ vị trí GPS')
         self.assertContains(response, 'data-driver-gps-start')
+        self.assertContains(response, 'driver-recent-fold')
+        self.assertContains(response, 'driver-suggestion-history-fold')
+        self.assertContains(response, '?v=mobile-p3-2026k')
         self.assertEqual(
             self.client.get(reverse('driver_service_worker')).status_code,
             200,

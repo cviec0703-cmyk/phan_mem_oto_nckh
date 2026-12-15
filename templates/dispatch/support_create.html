@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tạo yêu cầu hỗ trợ liên đơn vị</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
@@ -19,10 +19,10 @@
         <a class="nav-link active" href="{% url 'dispatch_list' %}"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a>
         <a class="nav-link" href="{% url 'inter_unit_support_list' %}"><span class="nav-icon">⇄</span><span>Hỗ trợ liên đơn vị</span></a>
     </nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
-    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Người dùng" }}</small></div></div></header>
+    <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="dispatch-page">
         <div class="breadcrumb"><a href="{% url 'inter_unit_support_list' %}">Hỗ trợ liên đơn vị</a><b>›</b>Tạo yêu cầu</div>
         <div class="dispatch-heading"><div class="dispatch-title"><span class="title-icon">＋</span><div><h1>Đề nghị hỗ trợ điều động</h1><p>Chọn đơn vị hỗ trợ, địa điểm và thời gian cần phương tiện.</p></div></div></div>

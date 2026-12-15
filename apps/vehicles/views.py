@@ -215,7 +215,7 @@ def _vehicle_chat_terms(question):
         'thong', 'tin', 'cho', 'biet', 'toi', 'xin', 'hoi', 'giup', 've', 'co',
         'nao', 'la', 'gi', 'the', 'hien', 'trang', 'thai', 'tong', 'bao', 'nhieu',
         'danh', 'sach', 'liet', 'ke', 'dang', 'san', 'sang', 'hoat', 'dong',
-        'bao', 'duong', 'sua', 'chua', 'kiem', 'tra', 'dinh', 'gom', 'bao', 'gom',
+        'bao', 'duong', 'sua', 'chua', 'kiem', 'tra', 'dinh', 'gom', 'bao', 'gom', 'hiem', 'gia',
         'tu', 'nam', 'san', 'xuat', 'doi', 'don', 'vi', 'quan', 'ly', 'han', 'het',
         'sap', 'den', 'hien', 'tai', 'duoc', 'khong', 'co', 'cua', 'minh', 'can',
     }
@@ -236,15 +236,26 @@ def _filter_chat_vehicle_terms(vehicles, terms):
 
 
 def _chat_vehicle_data(vehicle):
+    latest_inspection = vehicle.inspection_records.order_by(
+        '-inspected_at', '-pk'
+    ).first()
     return {
         'plate_number': vehicle.plate_number,
         'code': vehicle.code,
         'vehicle_type': vehicle.vehicle_type,
         'status': vehicle.get_status_display(),
         'unit': vehicle.unit.name,
+        'current_km': vehicle.current_km,
+        'inspection_expiry': (
+            latest_inspection.expiry_date.strftime('%d/%m/%Y')
+            if latest_inspection and latest_inspection.expiry_date else 'Chưa ghi nhận'
+        ),
+        'insurance_expiry': (
+            vehicle.insurance_expiry.strftime('%d/%m/%Y')
+            if vehicle.insurance_expiry else 'Chưa ghi nhận'
+        ),
         'url': reverse('vehicle_detail', args=[vehicle.pk]),
     }
-
 
 def _vehicles_needing_inspection(vehicles):
     latest_inspection = InspectionRecord.objects.filter(
@@ -263,8 +274,19 @@ def _vehicles_needing_inspection(vehicles):
     )
 
 
+def _vehicles_needing_insurance(vehicles):
+    deadline = timezone.localdate() + timedelta(days=30)
+    return vehicles.filter(
+        Q(insurance_expiry__lte=deadline)
+        | Q(insurance_expiry__isnull=True)
+    )
+
+
 def _vehicle_chat_answer(question, visible_vehicles):
     normalized = _normalize_chat_text(question)
+    insurance_alert = 'bao hiem' in normalized and any(
+        term in normalized for term in ('het han', 'sap het', 'den han', 'gia han')
+    )
     if any(term in normalized for term in ('xin chao', 'chao ban', 'tro giup', 'giup toi')):
         return (
             'Xin chào! Tôi có thể thống kê phương tiện, tìm hồ sơ theo biển số/mã xe, '
@@ -320,7 +342,10 @@ def _vehicle_chat_answer(question, visible_vehicles):
 
     search_terms = _vehicle_chat_terms(question)
     if any(term in normalized for term in ('tong so', 'bao nhieu', 'thong ke')):
-        if 'bao duong' in normalized or 'sua chua' in normalized:
+        if insurance_alert:
+            matching = _vehicles_needing_insurance(visible_vehicles)
+            label = 'đã hết hạn, sắp hết hạn trong 30 ngày tới hoặc chưa ghi nhận bảo hiểm'
+        elif 'bao duong' in normalized or 'sua chua' in normalized:
             matching = visible_vehicles.filter(status=Vehicle.Status.MAINTENANCE)
             label = 'đang bảo dưỡng/sửa chữa'
         elif 'san sang' in normalized:
@@ -344,6 +369,20 @@ def _vehicle_chat_answer(question, visible_vehicles):
         if results:
             answer += ' Chọn hồ sơ bên dưới để xem chi tiết.'
         return answer, [_chat_vehicle_data(vehicle) for vehicle in results], count
+
+    if insurance_alert:
+        matching = _filter_chat_vehicle_terms(
+            _vehicles_needing_insurance(visible_vehicles),
+            search_terms,
+        )
+        count = matching.count()
+        results = list(matching.select_related('unit').order_by('code')[:5])
+        return (
+            f'Có {count} phương tiện đã hết hạn, sắp hết hạn trong 30 ngày tới hoặc chưa ghi nhận bảo hiểm.'
+            + (' Chọn hồ sơ bên dưới để xem chi tiết.' if results else ''),
+            [_chat_vehicle_data(vehicle) for vehicle in results],
+            count,
+        )
 
     status_filter = None
     status_label = ''

@@ -10,7 +10,7 @@
     <link rel="icon" href="{% static 'icons/driver-app.svg' %}" type="image/svg+xml">
     {% include 'driver/_appearance_head.html' %}
     <link rel="stylesheet" href="{% static 'css/driver.css' %}?v=mobile-p0-2026g">
-    <link rel="stylesheet" href="{% static 'css/driver-p1.css' %}?v=mobile-p2-2026j">
+    <link rel="stylesheet" href="{% static 'css/driver-p1.css' %}?v=mobile-p3-2026k">
     <script src="{% static 'js/driver-pwa.js' %}?v=mobile-p0-2026j" defer></script>
     <script src="{% static 'js/driver-gps.js' %}?v=mobile-p1-2026k" defer></script>
     <script src="{% static 'js/driver-p1.js' %}?v=mobile-p2-2026j" defer></script>
@@ -359,9 +359,12 @@
 
         <div class="driver-dashboard-grid driver-dashboard-grid-bottom">
             <section class="driver-panel" aria-labelledby="recent-trips-title">
-                <div class="driver-panel-heading">
-                    <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2 id="recent-trips-title">Chuyến gần đây</h2></div></div>
-                </div>
+                <details class="driver-fold driver-recent-fold" data-driver-fold open>
+                    <summary class="driver-panel-heading driver-fold-summary">
+                        <div class="driver-panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h2 id="recent-trips-title">Chuyến gần đây</h2></div></div>
+                        <svg class="driver-fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    <div class="driver-fold-body">
                 <div class="driver-recent-list" data-driver-limited-list>
                     {% for row in completed_trip_rows %}
                         {% with trip=row.trip %}
@@ -394,6 +397,8 @@
                         <button type="button" class="driver-link-button" data-driver-expand-list>Xem tất cả {{ completed_trip_rows|length }} chuyến</button>
                     {% endif %}
                 </div>
+                    </div>
+                </details>
             </section>
 
             <section class="driver-panel driver-suggestion-section" id="driver-suggestion">
@@ -415,7 +420,12 @@
                             </form>
                         </details>
                     </article>
-                    <article class="driver-suggestion-history" data-driver-limited-list>
+                    <details class="driver-fold driver-suggestion-history-fold" data-driver-fold open>
+                        <summary class="driver-fold-summary driver-suggestion-history-summary">
+                            <span>Lịch sử đề xuất</span>
+                            <svg class="driver-fold-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <article class="driver-suggestion-history" data-driver-limited-list>
                         <!-- Load first 5 suggestions initially -->
                         <div class="driver-suggestion-list-loader" id="driver-suggestion-list-initial">
                             {% for suggestion in suggestions|slice:":5" %}
@@ -443,7 +453,8 @@
                         <!-- Hidden pagination data -->
                         <input type="hidden" id="driver-suggestion-total" value="{{ suggestions|length }}">
                         <input type="hidden" id="driver-suggestion-page-current" value="1">
-                    </article>
+                        </article>
+                    </details>
                     
                     <!-- AJAX loader for suggestions -->
                     <div id="driver-suggestion-ajax-loader" style="text-align: center; margin: 16px 0; display: none;">

@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nhắc hạn hồ sơ / bảo hiểm / đăng kiểm</title>
-  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
   <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
   <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
-  <link rel="stylesheet" href="{% static 'css/vehicles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/vehicles.css' %}?v=vehicle-chat-layout-2">
 </head>
 <body>
 <aside class="sidebar">
@@ -22,10 +22,10 @@
     <a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a>
     <a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a>
   </nav>
-  <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+  <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
-  <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:"Cán bộ" }}</small></div></div></header>
+  <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
   <section class="usage-page" style="padding:20px;">
     <div class="breadcrumb"><span>⌂</span> Trang chủ <b>›</b> Hồ sơ phương tiện <b>›</b> Nhắc hạn</div>
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px;">

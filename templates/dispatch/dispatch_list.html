@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Quản lý phân bổ, điều phối</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
@@ -27,10 +27,10 @@
         <a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a>
         <a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a>
     </nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
-    <header class="topbar"><div class="top-actions"><span class="notification">{{ request.user.profile.notification_count|default:'0' }}</span><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ request.user.profile.position|default:'Cán bộ quản lý' }}</small></div></div></header>
+    <header class="topbar"><div class="top-actions"><span class="notification">{{ request.user.profile.notification_count|default:'0' }}</span>{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="dispatch-page">
         <div class="breadcrumb"><span>⌂</span> Tổng quan <b>›</b> Quản lý phân bổ, điều phối</div>
         <div class="dispatch-heading">

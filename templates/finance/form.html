@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ title }}</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'css/finance.css' %}">
@@ -13,7 +13,7 @@
 <body>
 {% include 'includes/sidebar.html' with active_menu='finance' %}
 <main>
-    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.username|first|upper }}</div><div class="account-name"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>Quản lý nhiên liệu, chi phí</small></div></div></header>
+    <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="finance-page">
         <div class="breadcrumb"><a href="{% url 'finance_list' %}">Quản lý nhiên liệu, chi phí</a><b>›</b>{{ title }}</div>
         <div class="finance-heading"><div class="finance-title"><span class="title-icon">₫</span><div><h1>{{ title }}</h1><p>Thông tin được kiểm tra và giới hạn theo đơn vị quản lý của bạn</p></div></div></div>

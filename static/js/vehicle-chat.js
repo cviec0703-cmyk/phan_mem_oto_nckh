@@ -32,8 +32,11 @@
                 link.href = vehicle.url;
                 link.textContent = `${vehicle.plate_number} · ${vehicle.code}`;
                 const details = document.createElement('small');
-                details.textContent = `${vehicle.vehicle_type} · ${vehicle.status} · ${vehicle.unit}`;
-                link.append(details);
+                const currentKm = Number(vehicle.current_km);
+                details.textContent = `${vehicle.vehicle_type} \u00b7 ${vehicle.status} \u00b7 ${vehicle.unit} \u00b7 ${Number.isFinite(currentKm) ? currentKm.toLocaleString('vi-VN') : '-'} km`;
+                const expiry = document.createElement('small');
+                expiry.textContent = `\u0110\u0103ng ki\u1ec3m: ${vehicle.inspection_expiry || 'Ch\u01b0a ghi nh\u1eadn'} \u00b7 B\u1ea3o hi\u1ec3m: ${vehicle.insurance_expiry || 'Ch\u01b0a ghi nh\u1eadn'}`;
+                link.append(details, expiry);
                 results.append(link);
             });
             if (count > vehicles.length) {

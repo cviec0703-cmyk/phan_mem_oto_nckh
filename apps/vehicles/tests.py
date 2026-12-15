@@ -28,6 +28,12 @@ class VehicleListTests(TestCase):
         self.client.force_login(self.user)
 
     def test_vehicle_list_renders_filters_and_rows(self):
+        UserProfile.objects.create(
+            user=self.user,
+            unit=self.unit,
+            full_name='Nguyễn Văn An',
+            position='Cán bộ quản lý',
+        )
         Vehicle.objects.create(
             code='PT-000001',
             plate_number='BCA-001',
@@ -42,6 +48,9 @@ class VehicleListTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Quản lý hồ sơ phương tiện')
+        self.assertContains(response, 'Nguyễn Văn An')
+        self.assertContains(response, 'class=\"avatar\">N</div>')
+        self.assertContains(response, 'Cán bộ quản lý')
         self.assertContains(response, 'BCA-001')
         self.assertContains(response, '48750')
 
@@ -223,6 +232,46 @@ class VehicleWorkflowTests(TestCase):
             maintenance_result.json()['vehicles'][0]['plate_number'],
             self.vehicle.plate_number,
         )
+
+    def test_vehicle_chat_reports_live_insurance_expiry_data(self):
+        endpoint = reverse('vehicle_chat')
+        question = 'Xe nao sap het han bao hiem?'
+        self.vehicle.insurance_expiry = date.today() + timedelta(days=30)
+        self.vehicle.save(update_fields=['insurance_expiry'])
+
+        due_response = self.client.post(
+            endpoint,
+            data=json.dumps({'message': question}),
+            content_type='application/json',
+        )
+        due_result = due_response.json()
+        self.assertEqual(due_response.status_code, 200)
+        self.assertEqual(due_result['count'], 1)
+        self.assertEqual(due_result['vehicles'][0]['current_km'], 1200)
+        self.assertEqual(
+            due_result['vehicles'][0]['insurance_expiry'],
+            self.vehicle.insurance_expiry.strftime('%d/%m/%Y'),
+        )
+        self.assertIn('30 ngày', due_result['answer'])
+
+        self.vehicle.insurance_expiry = date.today() + timedelta(days=31)
+        self.vehicle.save(update_fields=['insurance_expiry'])
+        outside_window = self.client.post(
+            endpoint,
+            data=json.dumps({'message': question}),
+            content_type='application/json',
+        ).json()
+        self.assertEqual(outside_window['count'], 0)
+
+        self.vehicle.insurance_expiry = None
+        self.vehicle.save(update_fields=['insurance_expiry'])
+        missing_date = self.client.post(
+            endpoint,
+            data=json.dumps({'message': question}),
+            content_type='application/json',
+        ).json()
+        self.assertEqual(missing_date['count'], 1)
+        self.assertEqual(missing_date['vehicles'][0]['insurance_expiry'], 'Chưa ghi nhận')
 
     def test_vehicle_chat_requires_login_and_valid_question(self):
         endpoint = reverse('vehicle_chat')

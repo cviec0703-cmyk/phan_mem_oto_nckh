@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if edit_user %}Cập nhật người dùng{% else %}Thêm người dùng{% endif %}</title>
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=global-dark-2">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
     <link rel="stylesheet" href="{% static 'css/accounts.css' %}">
@@ -14,10 +14,10 @@
 <aside class="sidebar">
     <div class="brand"><div class="brand-mark"><span>CA</span></div><div><strong>{{ system_configuration.organization_name|upper }}</strong><small>{{ system_configuration.system_name|upper }}</small></div></div>
     <nav><a class="nav-link" href="/"><span class="nav-icon">⌂</span><span>Trang chủ</span></a><div class="nav-title">QUẢN LÝ NGHIỆP VỤ</div><a class="nav-link" href="/vehicles/"><span class="nav-icon">▣</span><span>Quản lý hồ sơ phương tiện</span></a><a class="nav-link" href="/dispatch/"><span class="nav-icon">▰</span><span>Quản lý phân bổ, điều phối</span></a><a class="nav-link" href="/operations/"><span class="nav-icon">◉</span><span>Quản lý sử dụng</span></a><a class="nav-link" href="/maintenance/"><span class="nav-icon">⌕</span><span>Quản lý kỹ thuật</span></a><a class="nav-link" href="/finance/"><span class="nav-icon">⛽</span><span>Quản lý nhiên liệu, chi phí</span></a><a class="nav-link" href="{% url 'reports' %}"><span class="nav-icon">▥</span><span>Thống kê, báo cáo</span></a><div class="nav-title">HỆ THỐNG</div><a class="nav-link" href="/accounts/users/"><span class="nav-icon">♟</span><span>Quản trị người dùng</span></a><a class="nav-link" href="/accounts/users/settings/"><span class="nav-icon">⚙</span><span>Cài đặt hệ thống</span></a><a class="nav-link" href="/accounts/users/audit-log/"><span class="nav-icon">ⓘ</span><span>Nhật ký hệ thống</span></a></nav>
-    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">↪ Đăng xuất</button></form>
+    <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn logout-link" type="submit">Đăng xuất</button></form>
 </aside>
 <main>
-    <header class="topbar"><div class="top-actions"><div class="avatar">{{ request.user.profile.full_name|default:request.user.get_full_name|default:request.user.username|slice:":1"|upper }}</div><div class="account-name"><strong>{{ request.user.profile.full_name|default:request.user.get_full_name|default:request.user.username }}</strong><small>Quản trị hệ thống</small></div></div></header>
+    <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="account-page">
         <div class="breadcrumb"><a href="/accounts/users/">Quản trị người dùng</a> <b>›</b> {% if edit_user %}Cập nhật tài khoản{% else %}Thêm tài khoản{% endif %}</div>
         <div class="account-heading"><div class="account-title"><span class="title-icon">♟</span><div><h1>{% if edit_user %}Cập nhật người dùng{% else %}Thêm người dùng mới{% endif %}</h1><p>Cấu hình tài khoản, đơn vị và quyền truy cập</p></div></div></div>

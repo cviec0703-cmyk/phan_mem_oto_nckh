@@ -2068,3 +2068,92 @@ html[data-theme="dark"] .driver-recent-row .driver-inline-details > summary {
         letter-spacing: -.1px;
     }
 }
+
+
+/* Mobile usability pass: larger controls and clear hierarchy on phones. */
+@media (max-width: 600px) {
+    .driver-theme-toggle,
+    .driver-notifications {
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        min-height: 44px;
+    }
+
+    .driver-action-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .driver-action-card {
+        min-height: 68px;
+        padding: 10px 12px;
+    }
+
+    .driver-action-card:disabled {
+        border-color: #cbd5e1;
+        background: #f1f5f9;
+        color: #475569;
+        opacity: 1;
+    }
+
+    .driver-action-card:disabled .driver-action-copy small {
+        color: #475569;
+        font-weight: 600;
+    }
+
+    .driver-assignment-card .driver-card-heading h2 {
+        font-size: 20px;
+    }
+
+    .driver-assignment-card .driver-status {
+        min-height: 32px;
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+
+    .driver-assignment-details > summary.driver-button.secondary,
+    .driver-assignment-report > summary {
+        min-height: 44px;
+        align-items: center;
+        font-size: 14px;
+    }
+
+    .driver-bottom-nav a,
+    .driver-bottom-nav button {
+        min-height: 60px;
+        font-size: 13px;
+    }
+
+    .driver-bottom-nav svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .driver-recent-fold .driver-panel-heading {
+        min-height: 44px;
+        margin-bottom: 0;
+    }
+
+    .driver-suggestion-history-summary {
+        min-height: 48px;
+        padding: 0 4px;
+        color: #173a62;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .driver-suggestion-history-fold[open] > .driver-suggestion-history-summary {
+        margin-bottom: 8px;
+    }
+}
+
+html[data-theme="dark"] .driver-action-card:disabled {
+    border-color: #475569;
+    background: #243449;
+    color: #d7e3f0;
+}
+
+html[data-theme="dark"] .driver-action-card:disabled .driver-action-copy small {
+    color: #d7e3f0;
+}

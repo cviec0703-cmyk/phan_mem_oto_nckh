@@ -38,6 +38,13 @@ admin.site.register(InterUnitSupportRequest, ReadOnlyDispatchAdmin)
 admin.site.register(InterUnitSupportCost, ReadOnlyDispatchAdmin)
 
 
+@admin.register(Driver)
+class DriverAdmin(admin.ModelAdmin):
+    list_display = ('code', 'full_name', 'unit', 'license_code', 'license_expiry', 'is_active')
+    list_filter = ('unit', 'is_active')
+    search_fields = ('code', 'full_name', 'license_code')
+
+
 # ============ DispatchOrder Admin ============
 @admin.register(DispatchOrder)
 class DispatchOrderAdmin(admin.ModelAdmin):
