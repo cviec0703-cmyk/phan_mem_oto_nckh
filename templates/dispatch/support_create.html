@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tạo yêu cầu hỗ trợ liên đơn vị</title>
+    <title>Tạo hồ sơ hỗ trợ liên đơn vị</title>
     <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=admin-topbar-right-1">
     <script src="{% static 'js/dashboard-theme.js' %}?v=global-dark-2"></script>
     <script src="{% static 'js/dashboard-sidebar.js' %}" defer></script>
@@ -24,11 +24,11 @@
 <main>
     <header class="topbar"><div class="top-actions">{% include "includes/admin_account_identity.html" %}</div></header>
     <section class="dispatch-page">
-        <div class="breadcrumb"><a href="{% url 'inter_unit_support_list' %}">Hỗ trợ liên đơn vị</a><b>›</b>Tạo yêu cầu</div>
-        <div class="dispatch-heading"><div class="dispatch-title"><span class="title-icon">＋</span><div><h1>Đề nghị hỗ trợ điều động</h1><p>Chọn đơn vị hỗ trợ, địa điểm và thời gian cần phương tiện.</p></div></div></div>
+        <div class="breadcrumb"><a href="{% url 'inter_unit_support_list' %}">Hỗ trợ liên đơn vị</a><b>›</b>Tạo hồ sơ</div>
+        <div class="dispatch-heading"><div class="dispatch-title"><span class="title-icon">＋</span><div><h1>Điều phối hỗ trợ liên tỉnh</h1><p>Xin hỗ trợ khi thiếu phương tiện hoặc chủ động đề nghị điều xe sang hỗ trợ tỉnh lân cận.</p></div></div></div>
         {% if not available_support_units %}
         <div class="support-setup-notice">
-            <strong>Chưa có đơn vị hỗ trợ nào để chọn.</strong>
+            <strong>Chưa có đơn vị đối tác để chọn.</strong>
             <span>Danh mục hiện cần ít nhất hai tỉnh/đơn vị đang hoạt động. Hãy khai báo từng tỉnh, rồi gán tài khoản, phương tiện và tài xế vào đúng đơn vị để điều phối và tính chi phí theo nơi cấp xe.</span>
             {% if can_manage_units %}
                 <a href="/admin/accounts/unit/">Khai báo tỉnh/đơn vị</a>
@@ -40,7 +40,7 @@
         <form class="create-card" method="post">
             {% csrf_token %}
             {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
-            <h2>Thông tin đề nghị hỗ trợ</h2>
+            <h2>Thông tin vụ việc và nguồn lực</h2>
             <div class="form-grid">
                 {% for field in form %}
                     <label class="{% if field.name == 'reason' %}full{% endif %}">
@@ -51,8 +51,8 @@
                     </label>
                 {% endfor %}
             </div>
-            <p class="dispatch-form-note">Đơn vị được đề nghị sẽ xem xét, chọn xe và tài xế. Nhiệm vụ chỉ được gửi tới tài xế sau khi đơn vị hỗ trợ tiếp nhận và phân công.</p>
-            <div class="create-actions"><a class="btn" href="{% url 'inter_unit_support_list' %}">Hủy</a><button class="btn primary" type="submit">Gửi yêu cầu hỗ trợ</button></div>
+            <p class="dispatch-form-note">Yêu cầu xin hỗ trợ sẽ chờ đơn vị cấp phương tiện phản hồi. Đề nghị chủ động hỗ trợ phải được đơn vị nhận xác nhận trước; sau đó đơn vị cấp xe mới phân công. Mỗi hồ sơ hiện điều động một xe; nếu cần thêm xe, tạo thêm hồ sơ cho từng xe.</p>
+            <div class="create-actions"><a class="btn" href="{% url 'inter_unit_support_list' %}">Hủy</a><button class="btn primary" type="submit">Gửi hồ sơ điều phối</button></div>
         </form>
     </section>
 </main>

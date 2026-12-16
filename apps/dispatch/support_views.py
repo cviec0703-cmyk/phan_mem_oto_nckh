@@ -22,6 +22,7 @@ from .forms import (
 from .models import (
     DispatchOrder,
     InterUnitSupportCost,
+    InterUnitSupportEvent,
     InterUnitSupportRequest,
 )
 from .views import (
@@ -37,6 +38,15 @@ from .views import (
 
 def _can_manage_unit(user, unit_id):
     return _is_dispatch_manager(user) or getattr(_user_unit(user), 'pk', None) == unit_id
+
+
+def _record_support_event(support_request, action, actor, note=''):
+    InterUnitSupportEvent.objects.create(
+        support_request=support_request,
+        action=action,
+        actor=actor,
+        note=note,
+    )
 
 
 def _support_requests_for_user(user):
@@ -106,9 +116,22 @@ def inter_unit_support_list(request):
     if not _is_dispatch_manager(request.user) and not _user_unit(request.user):
         return HttpResponse(status=403)
     supports = _support_requests_for_user(request.user)
+    unit = _user_unit(request.user)
+    if _is_dispatch_manager(request.user):
+        support_groups = [
+            {'title': 'Các yêu cầu xin hỗ trợ', 'items': supports.filter(direction=InterUnitSupportRequest.Direction.REQUEST)},
+            {'title': 'Các đề nghị chủ động hỗ trợ', 'items': supports.filter(direction=InterUnitSupportRequest.Direction.OFFER)},
+        ]
+    else:
+        support_groups = [
+            {'title': 'Yêu cầu xin hỗ trợ do đơn vị tôi gửi', 'items': supports.filter(direction=InterUnitSupportRequest.Direction.REQUEST, requesting_unit=unit)},
+            {'title': 'Yêu cầu xin hỗ trợ gửi đến đơn vị tôi', 'items': supports.filter(direction=InterUnitSupportRequest.Direction.REQUEST, supporting_unit=unit)},
+            {'title': 'Đề nghị hỗ trợ do đơn vị tôi gửi', 'items': supports.filter(direction=InterUnitSupportRequest.Direction.OFFER, supporting_unit=unit)},
+            {'title': 'Đề nghị hỗ trợ gửi đến đơn vị tôi', 'items': supports.filter(direction=InterUnitSupportRequest.Direction.OFFER, requesting_unit=unit)},
+        ]
     return render(request, 'dispatch/support_list.html', {
-        'support_requests': supports,
-        'can_create': bool(_user_unit(request.user) or _is_dispatch_manager(request.user)),
+        'support_groups': support_groups,
+        'can_create': bool(unit or _is_dispatch_manager(request.user)),
     })
 
 
@@ -120,26 +143,50 @@ def inter_unit_support_create(request):
         return HttpResponse(status=403)
     form = InterUnitSupportRequestForm(request.POST or None, user=request.user)
     if request.method == 'POST' and form.is_valid():
+        direction = form.cleaned_data['direction']
         support_request = InterUnitSupportRequest(
             requesting_unit=form.cleaned_data['requesting_unit'],
             supporting_unit=form.cleaned_data['supporting_unit'],
             requested_by=request.user,
+            direction=direction,
+            incident_reference=form.cleaned_data['incident_reference'],
+            priority=form.cleaned_data['priority'],
+            requested_vehicle_count=form.cleaned_data['requested_vehicle_count'],
+            reimbursement_required=form.cleaned_data['reimbursement_required'],
             purpose=form.cleaned_data['purpose'],
             destination=form.cleaned_data['destination'],
             requested_vehicle_type=form.cleaned_data['requested_vehicle_type'],
             starts_at=form.cleaned_data['starts_at'],
             ends_at=form.cleaned_data['ends_at'],
             reason=form.cleaned_data['reason'],
+            status=(
+                InterUnitSupportRequest.Status.OFFERED
+                if direction == InterUnitSupportRequest.Direction.OFFER
+                else InterUnitSupportRequest.Status.PENDING
+            ),
         )
         support_request.save()
-        messages.success(request, 'Đã gửi yêu cầu hỗ trợ đến đơn vị được chọn.')
+        _record_support_event(
+            support_request,
+            'Tạo đề nghị chủ động hỗ trợ' if direction == InterUnitSupportRequest.Direction.OFFER else 'Gửi yêu cầu xin hỗ trợ',
+            request.user,
+            support_request.reason,
+        )
+        messages.success(
+            request,
+            'Đã gửi đề nghị chủ động hỗ trợ đến đơn vị nhận.'
+            if direction == InterUnitSupportRequest.Direction.OFFER
+            else 'Đã gửi yêu cầu hỗ trợ đến đơn vị được chọn.',
+        )
         return redirect('inter_unit_support_detail', support_id=support_request.pk)
+    is_offer = form.data.get('direction') == InterUnitSupportRequest.Direction.OFFER
+    target_field = 'requesting_unit' if is_offer else 'supporting_unit'
     return render(request, 'dispatch/support_create.html', {
         'form': form,
         'available_support_units': max(
             Unit.objects.filter(is_active=True).count() - 1,
             0,
-        ) if _is_dispatch_manager(request.user) else form.fields['supporting_unit'].queryset.count(),
+        ) if _is_dispatch_manager(request.user) else form.fields[target_field].queryset.count(),
         'can_manage_units': _is_dispatch_manager(request.user),
     })
 
@@ -169,12 +216,21 @@ def inter_unit_support_detail(request, support_id):
         request.POST if request.method == 'POST' and request.POST.get('action') == 'record_payment' else None,
     )
     action = request.POST.get('action') if request.method == 'POST' else None
+    cost_actions = {'add_cost', 'confirm_provider_cost', 'confirm_receiver_cost', 'record_payment'}
+    if action in cost_actions and not support_request.reimbursement_required:
+        messages.error(request, 'Hồ sơ này không yêu cầu đối chiếu hoặc hoàn trả chi phí.')
+        return redirect('inter_unit_support_detail', support_id=support_request.pk)
 
     if action == 'accept':
         if not is_provider:
             return HttpResponse(status=403)
-        if support_request.status != InterUnitSupportRequest.Status.PENDING:
-            messages.error(request, 'Yêu cầu này không còn chờ phản hồi.')
+        expected_status = (
+            InterUnitSupportRequest.Status.ACCEPTED
+            if support_request.direction == InterUnitSupportRequest.Direction.OFFER
+            else InterUnitSupportRequest.Status.PENDING
+        )
+        if support_request.status != expected_status:
+            messages.error(request, 'Hồ sơ này chưa sẵn sàng để đơn vị cấp phương tiện phân công.')
             return redirect('inter_unit_support_detail', support_id=support_request.pk)
         if not assignment_form.is_valid():
             return render(request, 'dispatch/support_detail.html', {
@@ -243,6 +299,12 @@ def inter_unit_support_detail(request, support_id):
                     'reviewed_at',
                     'updated_at',
                 ))
+                _record_support_event(
+                    support_request,
+                    'Đơn vị cấp phương tiện tiếp nhận và phân công',
+                    request.user,
+                    f'Phương tiện {locked_vehicle.plate_number}; tài xế: {", ".join(driver.full_name for driver in locked_drivers)}.',
+                )
                 _history(
                     dispatch_order,
                     request.user,
@@ -258,8 +320,13 @@ def inter_unit_support_detail(request, support_id):
     if action == 'decline':
         if not is_provider:
             return HttpResponse(status=403)
-        if support_request.status != InterUnitSupportRequest.Status.PENDING:
-            messages.error(request, 'Yêu cầu này không còn chờ phản hồi.')
+        expected_status = (
+            InterUnitSupportRequest.Status.ACCEPTED
+            if support_request.direction == InterUnitSupportRequest.Direction.OFFER
+            else InterUnitSupportRequest.Status.PENDING
+        )
+        if support_request.status != expected_status:
+            messages.error(request, 'Hồ sơ này không còn chờ đơn vị cấp phương tiện phản hồi.')
         else:
             note = request.POST.get('response_note', '').strip()
             if not note:
@@ -276,7 +343,44 @@ def inter_unit_support_detail(request, support_id):
                     'reviewed_at',
                     'updated_at',
                 ))
-                messages.success(request, 'Đã ghi nhận từ chối yêu cầu hỗ trợ.')
+                _record_support_event(support_request, 'Đơn vị cấp phương tiện từ chối', request.user, note)
+                messages.success(request, 'Đã ghi nhận từ chối đề nghị hỗ trợ.')
+        return redirect('inter_unit_support_detail', support_id=support_request.pk)
+
+    if action in ('accept_offer', 'decline_offer'):
+        if not is_requester or support_request.direction != InterUnitSupportRequest.Direction.OFFER:
+            return HttpResponse(status=403)
+        if support_request.status != InterUnitSupportRequest.Status.OFFERED:
+            messages.error(request, 'Đề nghị này không còn chờ đơn vị nhận xác nhận.')
+        elif action == 'accept_offer':
+            support_request.status = InterUnitSupportRequest.Status.ACCEPTED
+            support_request.reviewed_by = request.user
+            support_request.reviewed_at = timezone.now()
+            support_request.response_note = request.POST.get('response_note', '').strip()
+            support_request.save(update_fields=(
+                'status', 'reviewed_by', 'reviewed_at', 'response_note', 'updated_at',
+            ))
+            _record_support_event(
+                support_request,
+                'Đơn vị nhận xác nhận đề nghị hỗ trợ',
+                request.user,
+                support_request.response_note,
+            )
+            messages.success(request, 'Đã xác nhận nhu cầu; đơn vị chủ động hỗ trợ có thể phân công nguồn lực.')
+        else:
+            note = request.POST.get('response_note', '').strip()
+            if not note:
+                messages.error(request, 'Vui lòng nêu lý do không tiếp nhận đề nghị hỗ trợ.')
+            else:
+                support_request.status = InterUnitSupportRequest.Status.DECLINED
+                support_request.reviewed_by = request.user
+                support_request.reviewed_at = timezone.now()
+                support_request.response_note = note
+                support_request.save(update_fields=(
+                    'status', 'reviewed_by', 'reviewed_at', 'response_note', 'updated_at',
+                ))
+                _record_support_event(support_request, 'Đơn vị nhận từ chối đề nghị hỗ trợ', request.user, note)
+                messages.success(request, 'Đã ghi nhận phản hồi từ chối đề nghị hỗ trợ.')
         return redirect('inter_unit_support_detail', support_id=support_request.pk)
 
     if action == 'add_cost':
@@ -403,14 +507,22 @@ def inter_unit_support_detail(request, support_id):
             return redirect('inter_unit_support_detail', support_id=support_request.pk)
 
     if action == 'cancel':
-        if not is_requester:
+        initiated_by_provider = support_request.direction == InterUnitSupportRequest.Direction.OFFER
+        can_cancel = is_provider if initiated_by_provider else is_requester
+        if not can_cancel:
             return HttpResponse(status=403)
-        if support_request.status != InterUnitSupportRequest.Status.PENDING:
-            messages.error(request, 'Chỉ có thể hủy yêu cầu khi đơn vị hỗ trợ chưa phản hồi.')
+        cancellable_statuses = (
+            (InterUnitSupportRequest.Status.OFFERED, InterUnitSupportRequest.Status.ACCEPTED)
+            if initiated_by_provider
+            else (InterUnitSupportRequest.Status.PENDING,)
+        )
+        if support_request.status not in cancellable_statuses:
+            messages.error(request, 'Không thể rút hồ sơ sau khi đơn vị kia đã phản hồi hoặc chuyến đã được phân công.')
         else:
             support_request.status = InterUnitSupportRequest.Status.CANCELLED
             support_request.save(update_fields=('status', 'updated_at'))
-            messages.success(request, 'Đã hủy yêu cầu hỗ trợ.')
+            _record_support_event(support_request, 'Đơn vị khởi tạo rút hồ sơ', request.user)
+            messages.success(request, 'Đã rút hồ sơ hỗ trợ.')
         return redirect('inter_unit_support_list')
 
     if action:
@@ -439,14 +551,30 @@ def _detail_context(
     trip = costs['trip']
     return {
         'support': support_request,
+        'events': support_request.events.select_related('actor').all(),
         'trip': trip,
         'fuel_allocations': costs['fuel_allocations'],
         'other_costs': costs['other_costs'],
         'actual_fuel_total': costs['fuel_total'],
+        'fuel_total_vnd': costs['fuel_total_vnd'],
         'actual_other_total': costs['other_total'],
         'actual_total': costs['total'],
         'is_provider': _can_manage_unit(user, support_request.supporting_unit_id),
         'is_requester': _can_manage_unit(user, support_request.requesting_unit_id),
+        'provider_can_assign': (
+            support_request.status == InterUnitSupportRequest.Status.PENDING
+            if support_request.direction == InterUnitSupportRequest.Direction.REQUEST
+            else support_request.status == InterUnitSupportRequest.Status.ACCEPTED
+        ),
+        'receiver_can_confirm_offer': (
+            support_request.direction == InterUnitSupportRequest.Direction.OFFER
+            and support_request.status == InterUnitSupportRequest.Status.OFFERED
+        ),
+        'initiator_can_cancel': (
+            _can_manage_unit(user, support_request.supporting_unit_id)
+            if support_request.direction == InterUnitSupportRequest.Direction.OFFER
+            else _can_manage_unit(user, support_request.requesting_unit_id)
+        ),
         'assignment_form': assignment_form or DispatchAssignmentForm(
             user=user,
             unit=support_request.supporting_unit,

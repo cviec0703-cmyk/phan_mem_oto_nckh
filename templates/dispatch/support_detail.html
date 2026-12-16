@@ -20,10 +20,15 @@
         {% if messages %}<div class="dispatch-messages">{% for message in messages %}<p class="message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
         <div class="dispatch-info-grid">
             <section class="dispatch-info-card">
-                <h2>Thông tin yêu cầu</h2>
+                <h2>Thông tin hồ sơ điều phối</h2>
                 <dl>
-                    <dt>Đơn vị yêu cầu</dt><dd>{{ support.requesting_unit.name }}</dd>
-                    <dt>Đơn vị hỗ trợ</dt><dd>{{ support.supporting_unit.name }}</dd>
+                    <dt>Hình thức</dt><dd>{{ support.get_direction_display }}</dd>
+                    <dt>Đơn vị nhận hỗ trợ</dt><dd>{{ support.requesting_unit.name }}</dd>
+                    <dt>Đơn vị cấp phương tiện</dt><dd>{{ support.supporting_unit.name }}</dd>
+                    {% if support.incident_reference %}<dt>Mã vụ việc / kế hoạch</dt><dd>{{ support.incident_reference }}</dd>{% endif %}
+                    <dt>Mức ưu tiên</dt><dd>{{ support.get_priority_display }}</dd>
+                    <dt>Số xe đề nghị</dt><dd>{{ support.requested_vehicle_count }}</dd>
+                    <dt>Đối chiếu chi phí</dt><dd>{% if support.reimbursement_required %}Có{% else %}Không yêu cầu{% endif %}</dd>
                     <dt>Địa điểm</dt><dd>{{ support.destination }}</dd>
                     <dt>Loại xe mong muốn</dt><dd>{{ support.requested_vehicle_type|default:"Linh hoạt" }}</dd>
                     <dt>Thời gian</dt><dd>{{ support.starts_at|date:"d/m/Y H:i" }} – {{ support.ends_at|date:"d/m/Y H:i" }}</dd>
@@ -55,10 +60,10 @@
             </section>
         </div>
 
-        {% if support.status == "PENDING" and is_provider %}
+        {% if provider_can_assign and is_provider %}
         <section class="dispatch-info-card support-action-card">
-            <h2>Tiếp nhận và phân công hỗ trợ</h2>
-            <p class="dispatch-muted">Chọn xe và tài xế thuộc {{ support.supporting_unit.name }}. Hệ thống kiểm tra lịch, tình trạng xe và giấy phép trước khi tạo nhiệm vụ.</p>
+            <h2>Phân công phương tiện hỗ trợ</h2>
+            <p class="dispatch-muted">Chọn một xe và tài xế thuộc {{ support.supporting_unit.name }}. Hệ thống kiểm tra lịch, tình trạng xe và giấy phép trước khi tạo nhiệm vụ.</p>
             <form method="post" class="dispatch-inline-form">
                 {% csrf_token %}<input type="hidden" name="action" value="accept">
                 {% for field in assignment_form %}
@@ -73,17 +78,17 @@
                     <label>{{ field.label }}{{ field }}{% if field.errors %}<small class="dispatch-field-error">{{ field.errors|striptags }}</small>{% endif %}</label>
                     {% endif %}
                 {% endfor %}
-                <button class="btn primary" type="submit">Chấp nhận và giao nhiệm vụ</button>
+                <button class="btn primary" type="submit">Phân công và gửi nhiệm vụ</button>
             </form>
             <form method="post" class="support-decline-form">
                 {% csrf_token %}<input type="hidden" name="action" value="decline">
                 <label>Lý do từ chối<textarea name="response_note" required rows="2"></textarea></label>
-                <button class="btn danger" type="submit">Từ chối yêu cầu</button>
+                <button class="btn danger" type="submit">Từ chối / không thể cấp xe</button>
             </form>
         </section>
         {% endif %}
 
-        {% if trip %}
+        {% if trip and support.reimbursement_required %}
         <section class="dispatch-info-card support-cost-card">
             <h2>Chi phí thực tế cần thu hồi</h2>
             {% if trip.status == "COMPLETED" %}
@@ -149,11 +154,42 @@
         </section>
         {% endif %}
 
-        {% if support.status == "PENDING" and is_requester %}
+        {% if initiator_can_cancel and support.status == "PENDING" and is_requester or initiator_can_cancel and support.status == "OFFERED" and is_provider or initiator_can_cancel and support.status == "ACCEPTED" and is_provider %}
         <form method="post" class="dispatch-cancel-form">
             {% csrf_token %}<input type="hidden" name="action" value="cancel">
-            <button class="btn danger" type="submit">Hủy yêu cầu hỗ trợ</button>
+            <button class="btn danger" type="submit">Rút hồ sơ hỗ trợ</button>
         </form>
+        {% endif %}
+
+        {% if receiver_can_confirm_offer and is_requester %}
+        <section class="dispatch-info-card support-action-card">
+            <h2>Phản hồi đề nghị hỗ trợ</h2>
+            <p class="dispatch-muted">Đơn vị đề nghị hỗ trợ đang có phương tiện sẵn sàng. Xác nhận trước khi họ phân công xe và tài xế.</p>
+            <form method="post" class="dispatch-action-form">
+                {% csrf_token %}<input type="hidden" name="action" value="accept_offer">
+                <label>Ghi chú phản hồi<textarea name="response_note" rows="2"></textarea></label>
+                <button class="btn primary" type="submit">Xác nhận tiếp nhận</button>
+            </form>
+            <form method="post" class="support-decline-form">
+                {% csrf_token %}<input type="hidden" name="action" value="decline_offer">
+                <label>Lý do không tiếp nhận<textarea name="response_note" required rows="2"></textarea></label>
+                <button class="btn danger" type="submit">Từ chối đề nghị</button>
+            </form>
+        </section>
+        {% endif %}
+
+        {% if events %}
+        <section class="dispatch-info-card support-event-card">
+            <h2>Lịch sử xử lý</h2>
+            <ol class="support-event-list">
+                {% for event in events %}
+                    <li><strong>{{ event.action }}</strong><time>{{ event.created_at|date:"d/m/Y H:i" }}</time>
+                        {% if event.actor %}<span>{{ event.actor.get_full_name|default:event.actor.username }}</span>{% endif %}
+                        {% if event.note %}<p>{{ event.note|linebreaksbr }}</p>{% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
         {% endif %}
     </section>
 </main>

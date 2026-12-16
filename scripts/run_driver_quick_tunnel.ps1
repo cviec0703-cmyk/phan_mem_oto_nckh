@@ -24,7 +24,7 @@ if (-not (Test-Path $cloudflared)) {
 $env:DJANGO_DEBUG = 'false'
 $env:DJANGO_SECRET_KEY = (& $python -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())').Trim()
 $env:DJANGO_ALLOWED_HOSTS = '127.0.0.1,localhost,.trycloudflare.com'
-$env:DJANGO_ROOT_URLCONF = 'vehicle_management.urls_driver'
+$env:DJANGO_SETTINGS_MODULE = 'vehicle_management.driver_settings'
 $env:DJANGO_SECURE_SSL = '1'
 $env:ADMIN_PORTAL_URL = ''
 $serverPort = 8011

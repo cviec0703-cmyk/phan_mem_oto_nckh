@@ -10,6 +10,7 @@
 
     const draftsKey = `vehicle-driver-drafts:${userId}`;
     const pendingKey = `${draftsKey}:pending`;
+    const sendingKey = `${draftsKey}:sending`;
 
     function showStatus(message, kind) {
         status.textContent = message;
@@ -89,6 +90,18 @@
         showStatus('Đã khôi phục nháp. Vui lòng kiểm tra thông tin rồi gửi khi có kết nối.', 'online');
     }
 
+    function submitDraft(form, draft) {
+        try {
+            localStorage.setItem(sendingKey, draft.formId);
+            localStorage.removeItem(pendingKey);
+        } catch (error) {
+            clearPendingDraft();
+            showStatus(`Không thể theo dõi trạng thái gửi nháp: ${error.message}`, 'error');
+            return;
+        }
+        form.requestSubmit();
+    }
+
     function renderDrafts() {
         const drafts = readDrafts();
         if (draftCount) draftCount.textContent = String(drafts.length);
@@ -129,7 +142,7 @@
             send.disabled = sending || !navigator.onLine || !form;
             send.addEventListener('click', () => {
                 restoreDraft(draft);
-                if (form && navigator.onLine) form.requestSubmit();
+                if (form && navigator.onLine) submitDraft(form, draft);
             });
 
             const restore = document.createElement('button');
@@ -174,51 +187,36 @@
         }
     }
 
-    let pendingFormId = null;
+    let sendingFormId = null;
     try {
-        pendingFormId = localStorage.getItem(pendingKey);
+        sendingFormId = localStorage.getItem(sendingKey);
     } catch (error) {
         showStatus(`Không thể đọc trạng thái nháp: ${error.message}`, 'error');
     }
     const hasSuccessMessage = document.querySelector('[data-driver-message][data-message-level~="success"]');
-    if (pendingFormId && hasSuccessMessage) {
-        const drafts = readDrafts().filter((draft) => draft.formId !== pendingFormId);
-        saveDrafts(drafts);
-        clearPendingDraft();
+    if (sendingFormId) {
+        if (hasSuccessMessage) {
+            const drafts = readDrafts().filter((draft) => draft.formId !== sendingFormId);
+            saveDrafts(drafts);
+        }
+        try {
+            localStorage.removeItem(sendingKey);
+        } catch (error) {
+            showStatus(`Không thể cập nhật trạng thái nháp: ${error.message}`, 'error');
+        }
     }
 
     document.querySelectorAll('form[data-offline-form]').forEach((form) => {
         form.addEventListener('submit', (event) => {
+            if (navigator.onLine) return;
+
+            event.preventDefault();
             const hasFiles = Array.from(form.querySelectorAll('input[type="file"]'))
                 .some((input) => input.files && input.files.length > 0);
-
-            if (!navigator.onLine) {
-                event.preventDefault();
-                if (hasFiles) {
-                    showStatus('Biểu mẫu có ảnh cần tải lên; hãy kết nối mạng để gửi tệp.', 'offline');
-                    return;
-                }
-                const draft = captureForm(form);
-                const drafts = readDrafts().filter((item) => item.formId !== draft.formId);
-                drafts.push(draft);
-
-                if (saveDrafts(drafts)) {
-                    try {
-                        localStorage.setItem(pendingKey, draft.formId);
-                    } catch (error) {
-                        showStatus(`Không thể theo dõi trạng thái gửi nháp: ${error.message}`, 'error');
-                    }
-                    showStatus('Đã lưu nháp trên thiết bị. Nháp chưa được gửi lên hệ thống; hãy đồng bộ khi có mạng.', 'offline');
-                    renderDrafts();
-                }
-                return;
-            }
-
             if (hasFiles) {
-                // Online: let the browser submit the real files; do not create an incomplete draft.
+                showStatus('Biểu mẫu có ảnh cần tải lên; hãy kết nối mạng để gửi tệp.', 'offline');
                 return;
             }
-
             const draft = captureForm(form);
             const drafts = readDrafts().filter((item) => item.formId !== draft.formId);
             drafts.push(draft);
@@ -229,6 +227,8 @@
                 } catch (error) {
                     showStatus(`Không thể theo dõi trạng thái gửi nháp: ${error.message}`, 'error');
                 }
+                showStatus('Đã lưu nháp trên thiết bị. Nháp chưa được gửi lên hệ thống; hãy đồng bộ khi có mạng.', 'offline');
+                renderDrafts();
             }
         });
     });
@@ -288,7 +288,7 @@
             return;
         }
         restoreDraft(draft);
-        form.requestSubmit();
+        submitDraft(form, draft);
     }
 
     renderDrafts();

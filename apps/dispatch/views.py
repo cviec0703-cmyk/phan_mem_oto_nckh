@@ -45,6 +45,7 @@ from .models import (
     DispatchOrder,
     Driver,
     DriverAssignment,
+    InterUnitSupportEvent,
     InterUnitSupportRequest,
     VehicleAssignment,
 )
@@ -948,6 +949,12 @@ def dispatch_detail(request, order_id):
                 if support_request:
                     support_request.status = InterUnitSupportRequest.Status.IN_PROGRESS
                     support_request.save(update_fields=['status', 'updated_at'])
+                    InterUnitSupportEvent.objects.create(
+                        support_request=support_request,
+                        action='Chuyến hỗ trợ bắt đầu',
+                        actor=request.user,
+                        note=f'Mã chuyến: {trip.code}; số km đầu: {km_before}.',
+                    )
                 VehicleMileage.objects.create(
                     trip=trip,
                     km_value=km_before,
@@ -1054,8 +1061,15 @@ def dispatch_detail(request, order_id):
                 dispatch_order=order,
             ).first()
             if support_request:
-                support_request.status = InterUnitSupportRequest.Status.WAITING_CONFIRMATION
-                support_request.save(update_fields=['status', 'updated_at'])
+                if support_request.reimbursement_required:
+                    support_request.status = InterUnitSupportRequest.Status.WAITING_CONFIRMATION
+                    support_request.save(update_fields=['status', 'updated_at'])
+                InterUnitSupportEvent.objects.create(
+                    support_request=support_request,
+                    action='Tài xế kết thúc chuyến, chờ xác nhận bàn giao',
+                    actor=request.user,
+                    note=f'Số km cuối: {form.cleaned_data["km_after"]}.',
+                )
             _history(
                 order,
                 request.user,
@@ -1136,8 +1150,22 @@ def dispatch_detail(request, order_id):
                 dispatch_order=order,
             ).first()
             if support_request:
-                support_request.status = InterUnitSupportRequest.Status.WAITING_CONFIRMATION
+                support_request.status = (
+                    InterUnitSupportRequest.Status.WAITING_CONFIRMATION
+                    if support_request.reimbursement_required
+                    else InterUnitSupportRequest.Status.COMPLETED
+                )
                 support_request.save(update_fields=['status', 'updated_at'])
+                InterUnitSupportEvent.objects.create(
+                    support_request=support_request,
+                    action=(
+                        'Hoàn thành chuyến hỗ trợ, chờ đối chiếu chi phí'
+                        if support_request.reimbursement_required
+                        else 'Hoàn thành hỗ trợ liên đơn vị'
+                    ),
+                    actor=request.user,
+                    note=f'Đã xác nhận bàn giao xe {vehicle.plate_number}; số km cuối: {trip.km_after}.',
+                )
             _notify_order_drivers(
                 order,
                 title=f'Bàn giao chuyến {order.code} đã được xác nhận',

@@ -1,5 +1,5 @@
 {% load static %}
-const CACHE_NAME = 'vehicle-driver-pwa-v27';
+const CACHE_NAME = 'vehicle-driver-pwa-v28';
 const OFFLINE_URL = '/driver/offline/';
 const PRECACHE_URLS = [
     OFFLINE_URL,

@@ -936,8 +936,13 @@ class InterUnitSupportWorkflowTests(TestCase):
         starts_at = timezone.now() + timedelta(hours=1)
         ends_at = starts_at + timedelta(hours=4)
         response = self.client.post(reverse('inter_unit_support_create'), {
+            'direction': InterUnitSupportRequest.Direction.REQUEST,
             'requesting_unit': self.requesting_unit.pk,
             'supporting_unit': self.supporting_unit.pk,
+            'incident_reference': 'SC-2026-001',
+            'priority': InterUnitSupportRequest.Priority.NORMAL,
+            'requested_vehicle_count': 1,
+            'reimbursement_required': 'on',
             'purpose': 'Hỗ trợ ứng phó sự cố',
             'destination': 'Khu vực giáp ranh',
             'requested_vehicle_type': 'Xe ô tô con',
@@ -961,6 +966,8 @@ class InterUnitSupportWorkflowTests(TestCase):
         support = self.create_support_request()
         self.assertEqual(support.status, InterUnitSupportRequest.Status.PENDING)
         self.assertTrue(support.code.startswith(f'SP-{timezone.localdate():%Y}-'))
+        self.assertTrue(support.reimbursement_required)
+        self.assertTrue(support.events.filter(action='Gửi yêu cầu xin hỗ trợ').exists())
 
         self.client.force_login(self.provider_user)
         accepted = self.client.post(
@@ -1121,6 +1128,144 @@ class InterUnitSupportWorkflowTests(TestCase):
         self.assertEqual(support.status, InterUnitSupportRequest.Status.PAID)
         self.assertEqual(support.paid_amount, support.confirmed_total)
         self.assertEqual(support.payment_reference, 'PAY-SUPPORT-002')
+
+    def create_support_offer(self):
+        starts_at = timezone.now() + timedelta(hours=1)
+        ends_at = starts_at + timedelta(hours=4)
+        response = self.client.post(reverse('inter_unit_support_create'), {
+            'direction': InterUnitSupportRequest.Direction.OFFER,
+            'requesting_unit': self.supporting_unit.pk,
+            'supporting_unit': self.requesting_unit.pk,
+            'incident_reference': 'SC-OFFER-001',
+            'priority': InterUnitSupportRequest.Priority.URGENT,
+            'requested_vehicle_count': 1,
+            'reimbursement_required': 'on',
+            'purpose': 'Chủ động tăng cường lực lượng',
+            'destination': 'Khu vực giáp ranh',
+            'requested_vehicle_type': 'Xe ô tô con',
+            'starts_at': timezone.localtime(starts_at).strftime('%Y-%m-%dT%H:%M'),
+            'ends_at': timezone.localtime(ends_at).strftime('%Y-%m-%dT%H:%M'),
+            'reason': 'Đơn vị có thể cử xe sang phối hợp.',
+        })
+        self.assertEqual(response.status_code, 302)
+        return InterUnitSupportRequest.objects.get(direction=InterUnitSupportRequest.Direction.OFFER)
+
+    def test_offer_requires_receiver_confirmation_before_provider_assignment(self):
+        offer = self.create_support_offer()
+        self.assertEqual(offer.status, InterUnitSupportRequest.Status.OFFERED)
+        self.assertEqual(offer.supporting_unit, self.requesting_unit)
+        self.assertEqual(offer.requesting_unit, self.supporting_unit)
+
+        self.client.force_login(self.provider_user)
+        receiver_page = self.client.get(reverse('inter_unit_support_detail', args=[offer.pk]))
+        self.assertContains(receiver_page, 'Phản hồi đề nghị hỗ trợ')
+        self.assertContains(receiver_page, 'value="accept_offer"')
+        self.assertContains(
+            self.client.get(reverse('inter_unit_support_list')),
+            'Đề nghị hỗ trợ gửi đến đơn vị tôi',
+        )
+
+        self.client.force_login(self.requester)
+        premature_assignment = self.client.post(
+            reverse('inter_unit_support_detail', args=[offer.pk]),
+            {'action': 'accept', 'vehicle': self.vehicle.pk, 'drivers': [self.driver.pk]},
+        )
+        self.assertEqual(premature_assignment.status_code, 302)
+        offer.refresh_from_db()
+        self.assertIsNone(offer.dispatch_order)
+
+        self.client.force_login(self.provider_user)
+        receiver_response = self.client.post(
+            reverse('inter_unit_support_detail', args=[offer.pk]),
+            {'action': 'accept_offer', 'response_note': 'Đồng ý phối hợp.'},
+        )
+        self.assertEqual(receiver_response.status_code, 302)
+        offer.refresh_from_db()
+        self.assertEqual(offer.status, InterUnitSupportRequest.Status.ACCEPTED)
+        self.assertTrue(offer.events.filter(action='Đơn vị nhận xác nhận đề nghị hỗ trợ').exists())
+
+        provider_vehicle = Vehicle.objects.create(
+            code='PT-OFFER-01', plate_number='85A-OFF01', vehicle_type='Xe ô tô con',
+            unit=self.requesting_unit, current_km=4000, status=Vehicle.Status.READY,
+        )
+        provider_driver = Driver.objects.create(
+            code='LX-OFFER-01', full_name='Tài xế chủ động hỗ trợ', unit=self.requesting_unit,
+            license_code='GPLX-OFF-01', license_expiry=timezone.localdate() + timedelta(days=365),
+        )
+        self.client.force_login(self.requester)
+        assignment = self.client.post(
+            reverse('inter_unit_support_detail', args=[offer.pk]),
+            {'action': 'accept', 'vehicle': provider_vehicle.pk, 'drivers': [provider_driver.pk]},
+        )
+        self.assertEqual(assignment.status_code, 302)
+        offer.refresh_from_db()
+        self.assertEqual(offer.status, InterUnitSupportRequest.Status.ASSIGNED)
+        self.assertEqual(offer.dispatch_order.unit, self.requesting_unit)
+        self.assertTrue(offer.events.filter(action='Đơn vị cấp phương tiện tiếp nhận và phân công').exists())
+
+    def test_receiver_can_decline_offer_with_reason(self):
+        offer = self.create_support_offer()
+        self.client.force_login(self.provider_user)
+        response = self.client.post(
+            reverse('inter_unit_support_detail', args=[offer.pk]),
+            {'action': 'decline_offer', 'response_note': 'Đơn vị đang xử lý nhiệm vụ khẩn khác.'},
+        )
+        self.assertEqual(response.status_code, 302)
+        offer.refresh_from_db()
+        self.assertEqual(offer.status, InterUnitSupportRequest.Status.DECLINED)
+        self.assertEqual(offer.response_note, 'Đơn vị đang xử lý nhiệm vụ khẩn khác.')
+        self.assertTrue(offer.events.filter(action='Đơn vị nhận từ chối đề nghị hỗ trợ').exists())
+
+    def test_support_without_reimbursement_completes_after_handover(self):
+        support = self.create_support_request()
+        support.reimbursement_required = False
+        support.save(update_fields=['reimbursement_required', 'updated_at'])
+        self.client.force_login(self.provider_user)
+        assignment_response = self.client.post(
+            reverse('inter_unit_support_detail', args=[support.pk]),
+            {'action': 'accept', 'vehicle': self.vehicle.pk, 'drivers': [self.driver.pk]},
+        )
+        self.assertEqual(assignment_response.status_code, 302)
+        support.refresh_from_db()
+        order = support.dispatch_order
+        with override_settings(ROOT_URLCONF='apps.operations.driver_urls'):
+            self.client.post(reverse('driver_portal'), {'action': 'accept_assignment', 'order_id': order.pk})
+
+        order.starts_at = timezone.now() - timedelta(minutes=1)
+        order.ends_at = timezone.now() + timedelta(hours=2)
+        order.save(update_fields=['starts_at', 'ends_at', 'updated_at'])
+        start_response = self.client.post(reverse('dispatch_detail', args=[order.pk]), {
+            'action': 'start', 'from_driver_app': '1', 'km_before': '10000',
+        })
+        self.assertEqual(start_response.status_code, 302)
+        finish_response = self.client.post(reverse('dispatch_detail', args=[order.pk]), {
+            'action': 'finish', 'from_driver_app': '1', 'km_after': '10100',
+            'return_condition': 'Bàn giao bình thường.', 'return_status': VehicleTrip.ReturnStatus.READY,
+        })
+        self.assertEqual(finish_response.status_code, 302)
+        support.refresh_from_db()
+        self.assertEqual(support.status, InterUnitSupportRequest.Status.IN_PROGRESS)
+
+        self.client.force_login(self.provider_user)
+        handover = self.client.post(reverse('dispatch_detail', args=[order.pk]), {'action': 'handover', 'from_driver_app': '1'})
+        self.assertEqual(handover.status_code, 302)
+        support.refresh_from_db()
+        self.assertEqual(support.status, InterUnitSupportRequest.Status.COMPLETED)
+        detail = self.client.get(reverse('inter_unit_support_detail', args=[support.pk]))
+        self.assertNotContains(detail, 'Chi phí thực tế cần thu hồi')
+        self.assertFalse(support.other_costs.exists())
+        self.client.force_login(self.provider_user)
+        blocked_cost = self.client.post(reverse('inter_unit_support_detail', args=[support.pk]), {
+            'action': 'add_cost',
+            'category': 'TOLL',
+            'occurred_on': timezone.localdate().isoformat(),
+            'amount': '50000',
+            'description': 'Không thu hồi',
+            'document_reference': 'NO-REIMBURSE',
+        })
+        self.assertEqual(blocked_cost.status_code, 302)
+        self.assertFalse(support.other_costs.exists())
+        self.assertTrue(support.events.filter(action='Hoàn thành hỗ trợ liên đơn vị').exists())
 
     def test_unrelated_unit_cannot_access_or_respond_to_support(self):
         support = self.create_support_request()

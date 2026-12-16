@@ -295,14 +295,29 @@ class DispatchStartForm(forms.Form):
 
 
 class InterUnitSupportRequestForm(forms.Form):
+    direction = forms.ChoiceField(
+        choices=InterUnitSupportRequest.Direction.choices,
+        initial=InterUnitSupportRequest.Direction.REQUEST,
+        label='Loại đề nghị',
+    )
     requesting_unit = forms.ModelChoiceField(
         queryset=Unit.objects.none(),
-        label='Đơn vị đề nghị hỗ trợ',
+        label='Đơn vị nhận hỗ trợ',
     )
     supporting_unit = forms.ModelChoiceField(
         queryset=Unit.objects.none(),
-        label='Tỉnh/đơn vị đề nghị hỗ trợ',
-        help_text='Chỉ chọn đơn vị đã được khai báo trong danh mục đơn vị của hệ thống.',
+        label='Đơn vị cấp phương tiện',
+    )
+    incident_reference = forms.CharField(
+        max_length=100,
+        required=False,
+        label='Mã vụ việc / kế hoạch',
+        help_text='Có thể để trống nếu chưa có mã hồ sơ.',
+    )
+    priority = forms.ChoiceField(
+        choices=InterUnitSupportRequest.Priority.choices,
+        initial=InterUnitSupportRequest.Priority.NORMAL,
+        label='Mức độ ưu tiên',
     )
     purpose = forms.CharField(max_length=300, label='Nhiệm vụ cần hỗ trợ')
     destination = forms.CharField(max_length=200, label='Địa điểm hỗ trợ')
@@ -310,6 +325,12 @@ class InterUnitSupportRequestForm(forms.Form):
         max_length=100,
         required=False,
         label='Loại phương tiện mong muốn',
+    )
+    requested_vehicle_count = forms.IntegerField(
+        min_value=1,
+        max_value=50,
+        initial=1,
+        label='Số phương tiện cần',
     )
     starts_at = forms.DateTimeField(
         input_formats=['%Y-%m-%dT%H:%M', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M'],
@@ -320,6 +341,11 @@ class InterUnitSupportRequestForm(forms.Form):
         input_formats=['%Y-%m-%dT%H:%M', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M'],
         widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}),
         label='Thời gian kết thúc dự kiến',
+    )
+    reimbursement_required = forms.BooleanField(
+        required=False,
+        initial=True,
+        label='Có đề nghị đối chiếu/hoàn trả chi phí thực tế',
     )
     reason = forms.CharField(
         required=False,
@@ -332,16 +358,42 @@ class InterUnitSupportRequestForm(forms.Form):
         manager = _is_dispatch_manager(user)
         own_unit = _profile_unit(user)
         units = Unit.objects.filter(is_active=True)
-        self.fields['requesting_unit'].queryset = (
-            units if manager else units.filter(pk=own_unit.pk) if own_unit else units.none()
+        direction = (
+            self.data.get(self.add_prefix('direction'))
+            if self.is_bound
+            else self.initial.get('direction', InterUnitSupportRequest.Direction.REQUEST)
         )
-        self.fields['supporting_unit'].queryset = units.exclude(pk=own_unit.pk) if own_unit else units
-        if own_unit:
-            self.initial.setdefault('requesting_unit', own_unit.pk)
+        is_offer = direction == InterUnitSupportRequest.Direction.OFFER
+        if is_offer:
+            self.fields['requesting_unit'].label = 'Tỉnh/đơn vị nhận hỗ trợ'
+            self.fields['supporting_unit'].label = 'Tỉnh/đơn vị chủ động hỗ trợ'
+            self.fields['supporting_unit'].help_text = 'Đơn vị hiện có phương tiện và chủ động đề nghị hỗ trợ.'
+        else:
+            self.fields['requesting_unit'].label = 'Tỉnh/đơn vị xin hỗ trợ'
+            self.fields['supporting_unit'].label = 'Tỉnh/đơn vị được đề nghị cấp phương tiện'
+            self.fields['supporting_unit'].help_text = 'Đơn vị được đề nghị sẽ xác nhận và phân công nguồn lực.'
+
+        if manager:
+            self.fields['requesting_unit'].queryset = units
+            self.fields['supporting_unit'].queryset = units
+        elif own_unit:
+            own_queryset = units.filter(pk=own_unit.pk)
+            other_units = units.exclude(pk=own_unit.pk)
+            if is_offer:
+                self.fields['requesting_unit'].queryset = other_units
+                self.fields['supporting_unit'].queryset = own_queryset
+                self.initial.setdefault('supporting_unit', own_unit.pk)
+            else:
+                self.fields['requesting_unit'].queryset = own_queryset
+                self.fields['supporting_unit'].queryset = other_units
+                self.initial.setdefault('requesting_unit', own_unit.pk)
+
         if manager and self.is_bound:
-            request_unit_id = self.data.get(self.add_prefix('requesting_unit'))
-            if request_unit_id and str(request_unit_id).isdigit():
-                self.fields['supporting_unit'].queryset = units.exclude(pk=request_unit_id)
+            source_name = 'supporting_unit' if is_offer else 'requesting_unit'
+            source_id = self.data.get(self.add_prefix(source_name))
+            if source_id and str(source_id).isdigit():
+                target_name = 'requesting_unit' if is_offer else 'supporting_unit'
+                self.fields[target_name].queryset = units.exclude(pk=source_id)
         for field in self.fields.values():
             field.widget.attrs.setdefault('class', 'form-control')
 
@@ -352,7 +404,7 @@ class InterUnitSupportRequestForm(forms.Form):
         starts_at = cleaned_data.get('starts_at')
         ends_at = cleaned_data.get('ends_at')
         if requesting_unit and supporting_unit and requesting_unit.pk == supporting_unit.pk:
-            self.add_error('supporting_unit', 'Đơn vị hỗ trợ phải khác đơn vị đề nghị.')
+            self.add_error('supporting_unit', 'Đơn vị cấp phương tiện phải khác đơn vị nhận hỗ trợ.')
         if starts_at and ends_at:
             if starts_at <= timezone.now():
                 self.add_error('starts_at', 'Thời gian bắt đầu phải ở tương lai.')

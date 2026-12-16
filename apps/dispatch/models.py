@@ -112,8 +112,19 @@ class DispatchHistory(models.Model):
 
 
 class InterUnitSupportRequest(models.Model):
+    class Direction(models.TextChoices):
+        REQUEST = 'REQUEST', 'Xin hỗ trợ'
+        OFFER = 'OFFER', 'Chủ động đề nghị hỗ trợ'
+
+    class Priority(models.TextChoices):
+        NORMAL = 'NORMAL', 'Bình thường'
+        URGENT = 'URGENT', 'Khẩn cấp'
+        CRITICAL = 'CRITICAL', 'Rất khẩn cấp'
+
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'Chờ đơn vị hỗ trợ phản hồi'
+        OFFERED = 'OFFERED', 'Chờ đơn vị nhận hỗ trợ xác nhận'
+        ACCEPTED = 'ACCEPTED', 'Đã xác nhận nhu cầu, chờ cấp phương tiện'
         DECLINED = 'DECLINED', 'Đơn vị hỗ trợ từ chối'
         ASSIGNED = 'ASSIGNED', 'Đã tiếp nhận và phân công'
         IN_PROGRESS = 'IN_PROGRESS', 'Đang hỗ trợ'
@@ -122,6 +133,7 @@ class InterUnitSupportRequest(models.Model):
         CONFIRMED = 'CONFIRMED', 'Đã xác nhận chi phí'
         PAID = 'PAID', 'Đã hoàn trả'
         CANCELLED = 'CANCELLED', 'Đã hủy'
+        COMPLETED = 'COMPLETED', 'Đã hoàn thành hỗ trợ'
 
     code = models.CharField(max_length=24, unique=True, blank=True)
     requesting_unit = models.ForeignKey(
@@ -139,6 +151,11 @@ class InterUnitSupportRequest(models.Model):
         on_delete=models.PROTECT,
         related_name='inter_unit_support_requests',
     )
+    direction = models.CharField(max_length=10, choices=Direction.choices, default=Direction.REQUEST)
+    incident_reference = models.CharField(max_length=100, blank=True)
+    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.NORMAL)
+    requested_vehicle_count = models.PositiveSmallIntegerField(default=1)
+    reimbursement_required = models.BooleanField(default=True)
     purpose = models.CharField(max_length=300)
     destination = models.CharField(max_length=200)
     requested_vehicle_type = models.CharField(max_length=100, blank=True)
@@ -212,6 +229,27 @@ class InterUnitSupportRequest(models.Model):
         if not self.code:
             self.code = f'SP-{self.starts_at:%Y}-{self.pk:06d}'
             type(self).objects.filter(pk=self.pk).update(code=self.code)
+
+
+class InterUnitSupportEvent(models.Model):
+    support_request = models.ForeignKey(
+        InterUnitSupportRequest,
+        on_delete=models.CASCADE,
+        related_name='events',
+    )
+    action = models.CharField(max_length=200)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='inter_unit_support_events',
+    )
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'pk']
 
 
 class InterUnitSupportCost(models.Model):

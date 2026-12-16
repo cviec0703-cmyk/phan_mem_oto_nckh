@@ -1,0 +1,22 @@
+<div class="table-layout"><div class="table-card">
+    <div class="table-title"><strong>{{ group.title }}</strong></div>
+    <table class="support-table">
+        <thead><tr><th>Mã / vụ việc</th><th>Đơn vị nhận</th><th>Đơn vị cấp xe</th><th>Nhiệm vụ / địa điểm</th><th>Nguồn lực</th><th>Lịch</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        <tbody>
+        {% for support in group.items %}
+            <tr>
+                <td><strong>{{ support.code }}</strong><br><small>{{ support.incident_reference|default:"Chưa có mã vụ việc" }}</small></td>
+                <td>{{ support.requesting_unit.name }}</td>
+                <td>{{ support.supporting_unit.name }}</td>
+                <td>{{ support.purpose }}<br><small>{{ support.destination }}</small></td>
+                <td>{{ support.requested_vehicle_count }} xe{% if support.requested_vehicle_type %}<br><small>{{ support.requested_vehicle_type }}</small>{% endif %}<br><small>{{ support.get_priority_display }}</small></td>
+                <td>{{ support.starts_at|date:"d/m/Y H:i" }}<br><small>đến {{ support.ends_at|date:"d/m/Y H:i" }}</small></td>
+                <td><span class="dispatch-status support-status-{{ support.status|lower }}"><i></i>{{ support.get_status_display }}</span></td>
+                <td><a class="view-action" href="{% url 'inter_unit_support_detail' support.pk %}" title="Xem hồ sơ">◉</a></td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="8" class="empty-row">Chưa có hồ sơ trong nhóm này.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div>
